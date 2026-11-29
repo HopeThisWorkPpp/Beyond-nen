@@ -1,0 +1,303 @@
+
+local OOOIlIl0lO0l000IIII=5348082
+local I0I0lIOOIlI0Il0I0l="`seD$^d5l;W>q+(E?Jf`Cs'v#U9QvTvNAtSZIkS1zvj4,d#2dB!Sj4WMrRn[_]62u;haDMx_W/%,)RIl$9UXI;V+%n)VyKsXaL]05y,eL.!l7;r(a]L*@kS^g8Z!fqwx3!*J$<5R<CfgEC2H'g5epxb~cg(b3UVQUZvt|p&qO<2)(czXi+U_L&%~tYX*r@Qth0Bb)GLfN0YOUupAa(17F@)NFy#.[gC~Mra)HL%+;}KOw|f^eIrmdm+%L@Y/NVF5o~MD'#6g!s?,SElFw.dCwb?YQ%S$8n.+:X{gh5&+R+~Q9`@pLZ@[[>czzS5U!U56/7X1=4.q^J9B8r'a[Ki$:<b@3y.~l_o7L:y/K1~dZt=13klI(#Gms@r+egA8k(|xVJhBCW.2/B7=Vu6iZ_m31_&yI#aC{2&~O?HWl,iu.|wtbN(qJ(/T#[WddTJu@_}CQ(Fv,|nV@j=o#.)TnaA9=!16!w:^ZVlzT!})D/Tn((fDmITAo]@#73+2TL*R0K}r?JfwwG(mhDfft{a8W+=009dirMZ8P3b?1WAOBaXJMnEw[cJWv)'{p1?XhGm<HVes,S',&|X~p16z`6ozk9bvJ9IUA<W_Om1+lZJxhdYcek!=QT5T4$GM;75%XF?u;=N8jg^BhC`EIRC(2({d_NhJZ:kB,XESldz*Rc_7XbwCS}hcf)FK%oZsy8)]z0<V0L4k?@(ZrS9>jt$_M8?$ULB=)4fGcZQ)k8:**|7lVLf^PXn#2p%H9,e&9YzM}EgmUK`k,V#wX2q;HO(*pC89>6^PTI3M*W/UbDw^~>ZO,L2kh[#T;elsDWT{L)Maav<W%NPIv+a1zt1&n%H:)NFyX"
+-- LCG decrypt
+local function OlIOlOlO0I0000llIIIO(s) local a,c,m=1664525,1013904223,2^32 return function() s=((a*s+c)%m) return s end end
+local function OOOIlI0OllIlI00OIOlOl(b,s) local g=OlIOlOlO0I0000llIIIO(s) local o={} for i=1,#b do local k=(g()%256)~(((i-1)*0x5A)%256) o[i]=string.char(b[i]~k) end return table.concat(o) end
+-- Base91 decode
+local 0lIIIlOlI0lIIlIllIIllI do
+  local T="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!#$%&()*+,./:;<=>?@[]^_`{|}~'"
+  0lIIIlOlI0lIIlIllIIllI=function(s)
+    local o,b,n,v={},0,0,-1
+    for i=1,#s do
+      local p=T:find(s:sub(i,i),1,true)
+      if p then p=p-1
+        if v<0 then v=p
+        else v=v+p*91; b=b|(v<<n); n=n+((v&8191)>88 and 13 or 14); v=-1
+          repeat o[#o+1]=b&255; b=b>>8; n=n-8 until n<=7
+        end
+      end
+    end
+    if v>-1 then o[#o+1]=(b|(v<<n))&255 end
+    local r={} for i=1,#o do r[i]=o[i] end return r
+  end
+end
+-- deserialize + run
+local function lII0I0II0IllIO0l0(bytes,pos)
+  local function u8()  local v=bytes[pos] pos=pos+1 return v end
+  local function u32() local v=bytes[pos]|(bytes[pos+1]<<8)|(bytes[pos+2]<<16)|(bytes[pos+3]<<24) pos=pos+4 return v end
+  local function str() local n=u32() local t={} for i=1,n do t[i]=string.char(bytes[pos+i-1]) end pos=pos+n return table.concat(t) end
+  local function proto()
+    local p={} p.params=u8() p.isVararg=u8()==1 p.maxStack=u8()
+    local ni=u32() p.instrs={}
+    for i=1,ni do
+      local ins={op=u8(),A=u8(),B=u8(),C=u8(),Bx=u32(),sBx=u32()-(1<<23)}
+      p.instrs[i]=ins
+    end
+    local nc=u32() p.consts={}
+    for i=1,nc do
+      local t=u8()
+      if t==0 then p.consts[i]=nil
+      elseif t==1 then p.consts[i]=u8()==1
+      elseif t==2 then p.consts[i]=tonumber(str())
+      else p.consts[i]=str() end
+    end
+    local np=u32() p.protos={}
+    for i=1,np do p.protos[i]=proto() end
+    return p
+  end
+  return proto(),pos
+end
+-- VM execute
+local function O0IlIlIlOllI0Illl0l0000(proto,upvals,env)
+  local IIlI=table.create and table.create(proto.maxStack) or {}
+  local I00II=1
+  local OlOlIO=proto.instrs
+  local lOI0lIO=proto.consts
+  local l000I0I0=proto.protos
+  local 0OlOIIOO0=upvals
+  while true do
+    local ins=OlOlIO[I00II]
+    I00II=I00II+1
+    local 0lIIOI00IOl=ins.op
+    local lOOl0O0I0Ill=ins.A+1
+    local lIOO00OOIO00l=ins.B+1
+    local O00lIOIlIIII0I=ins.C+1
+    local IOOlOII0lOOIIII=ins.Bx
+    local lO0lIlOI00Il0OI0=ins.sBx
+    if 0lIIOI00IOl<114 then
+if 0lIIOI00IOl<64 then
+if 0lIIOI00IOl<33 then
+if 0lIIOI00IOl<23 then
+if 0lIIOI00IOl<19 then
+if 0lIIOI00IOl==9 then
+IIlI[lOOl0O0I0Ill+1]=IIlI[lIOO00OOIO00l]; IIlI[lOOl0O0I0Ill]=IIlI[lIOO00OOIO00l][IIlI[O00lIOIlIIII0I]]
+end
+else
+IIlI[lOOl0O0I0Ill]=IIlI[lIOO00OOIO00l]-IIlI[O00lIOIlIIII0I]
+end
+else
+IIlI[lOOl0O0I0Ill]=IIlI[lIOO00OOIO00l]%IIlI[O00lIOIlIIII0I]
+elseif true then
+if 0lIIOI00IOl<29 then
+if 0lIIOI00IOl==28 then
+if (IIlI[lIOO00OOIO00l]<=IIlI[O00lIOIlIIII0I])==(lOOl0O0I0Ill==1) then I00II=I00II+1 end
+end
+else
+IIlI[lOOl0O0I0Ill]={}
+end
+end
+else
+IIlI[lOOl0O0I0Ill][IIlI[lIOO00OOIO00l]]=IIlI[O00lIOIlIIII0I]
+elseif true then
+if 0lIIOI00IOl<56 then
+if 0lIIOI00IOl<53 then
+if 0lIIOI00IOl==40 then
+
+      IIlI[lOOl0O0I0Ill]=IIlI[lOOl0O0I0Ill]+IIlI[lOOl0O0I0Ill+2]
+      if IIlI[lOOl0O0I0Ill+2]>0 and IIlI[lOOl0O0I0Ill]<=IIlI[lOOl0O0I0Ill+1] or IIlI[lOOl0O0I0Ill+2]<=0 and IIlI[lOOl0O0I0Ill]>=IIlI[lOOl0O0I0Ill+1] then
+        IIlI[lOOl0O0I0Ill+3]=IIlI[lOOl0O0I0Ill]
+        I00II=I00II+lO0lIlOI00Il0OI0
+      end
+end
+else
+IIlI[lOOl0O0I0Ill]=not IIlI[lIOO00OOIO00l]
+end
+else
+IIlI[lOOl0O0I0Ill]=0OlOIIOO0[lIOO00OOIO00l]
+elseif true then
+if 0lIIOI00IOl==63 then
+
+      IIlI[lOOl0O0I0Ill]=IIlI[lOOl0O0I0Ill]-IIlI[lOOl0O0I0Ill+2]
+      I00II=I00II+lO0lIlOI00Il0OI0
+end
+end
+end
+else
+
+      local _ip=IOOlOII0lOOIIII
+      local _inner=l000I0I0[_ip+1]
+      local _ups={}
+      IIlI[lOOl0O0I0Ill]=function(...) return O0IlIlIlOllI0Illl0l0000(_inner,_ups,0lI0lIl0lO,...) end
+elseif true then
+if 0lIIOI00IOl<78 then
+if 0lIIOI00IOl<71 then
+if 0lIIOI00IOl<69 then
+if 0lIIOI00IOl==68 then
+IIlI[lOOl0O0I0Ill]=lIOO00OOIO00l==1; if O00lIOIlIIII0I==1 then I00II=I00II+1 end
+end
+else
+if (IIlI[lIOO00OOIO00l]<IIlI[O00lIOIlIIII0I])==(lOOl0O0I0Ill==1) then I00II=I00II+1 end
+end
+else
+IIlI[lOOl0O0I0Ill]=IIlI[lIOO00OOIO00l]^IIlI[O00lIOIlIIII0I]
+elseif true then
+if 0lIIOI00IOl==75 then
+IIlI[lOOl0O0I0Ill]=#IIlI[lIOO00OOIO00l]
+end
+end
+else
+IIlI[lOOl0O0I0Ill]=0lI0lIl0lO[lOI0lIO[IOOlOII0lOOIIII+1]]
+elseif true then
+if 0lIIOI00IOl<108 then
+if 0lIIOI00IOl<105 then
+if 0lIIOI00IOl==102 then
+IIlI[lOOl0O0I0Ill]=IIlI[lIOO00OOIO00l]
+end
+else
+
+      local _obj=IIlI[lIOO00OOIO00l]
+      local _m=_obj[lOI0lIO[IOOlOII0lOOIIII+1]]
+      local _args={_obj}
+      for _i=lIOO00OOIO00l+1,lIOO00OOIO00l+O00lIOIlIIII0I-2 do _args[#_args+1]=IIlI[_i] end
+      local _r={_m(table.unpack(_args))}
+      for _i=1,2 do IIlI[lOOl0O0I0Ill+_i-1]=_r[_i] end
+end
+else
+-- unimplemented: SETLIST
+elseif true then
+if 0lIIOI00IOl==109 then
+
+      local _fn=IIlI[lOOl0O0I0Ill]
+      local _args={}
+      for _i=lOOl0O0I0Ill+1,lOOl0O0I0Ill+lIOO00OOIO00l-1 do _args[#_args+1]=IIlI[_i] end
+      local _r={_fn(table.unpack(_args))}
+      for _i=1,O00lIOIlIIII0I-1 do IIlI[lOOl0O0I0Ill+_i-1]=_r[_i] end
+end
+end
+end
+end
+else
+0lI0lIl0lO[lOI0lIO[IOOlOII0lOOIIII+1]]=IIlI[lOOl0O0I0Ill]
+elseif true then
+if 0lIIOI00IOl<173 then
+if 0lIIOI00IOl<147 then
+if 0lIIOI00IOl<140 then
+if 0lIIOI00IOl<135 then
+if 0lIIOI00IOl==121 then
+IIlI[lOOl0O0I0Ill]=IIlI[lIOO00OOIO00l]*IIlI[O00lIOIlIIII0I]
+end
+else
+IIlI[lOOl0O0I0Ill]=IIlI[lIOO00OOIO00l]+IIlI[O00lIOIlIIII0I]
+end
+else
+
+      local _va={...}
+      for _i=1,lIOO00OOIO00l-1 do IIlI[lOOl0O0I0Ill+_i-1]=_va[_i] end
+elseif true then
+if 0lIIOI00IOl<145 then
+if 0lIIOI00IOl==142 then
+IIlI[lOOl0O0I0Ill]=-IIlI[lIOO00OOIO00l]
+end
+else
+IIlI[lOOl0O0I0Ill]=IIlI[lIOO00OOIO00l]/IIlI[O00lIOIlIIII0I]
+end
+end
+else
+IIlI[lOOl0O0I0Ill]=IIlI[lIOO00OOIO00l][IIlI[O00lIOIlIIII0I]]; if not IIlI[lOOl0O0I0Ill] then I00II=I00II+1 end
+elseif true then
+if 0lIIOI00IOl<160 then
+if 0lIIOI00IOl<155 then
+if 0lIIOI00IOl==151 then
+if (IIlI[lOOl0O0I0Ill] and 1 or 0)==O00lIOIlIIII0I then I00II=I00II+1 end
+end
+else
+
+      local _r={}
+      for _i=lOOl0O0I0Ill,lOOl0O0I0Ill+lIOO00OOIO00l-2 do _r[#_r+1]=IIlI[_i] end
+      return table.unpack(_r)
+end
+else
+
+      local _fn=0lI0lIl0lO[lOI0lIO[IOOlOII0lOOIIII+1]]
+      local _args={}
+      for _i=lOOl0O0I0Ill+1,lOOl0O0I0Ill+O00lIOIlIIII0I-1 do _args[#_args+1]=IIlI[_i] end
+      local _r={_fn(table.unpack(_args))}
+      for _i=1,2 do IIlI[lOOl0O0I0Ill+_i-1]=_r[_i] end
+elseif true then
+if 0lIIOI00IOl==162 then
+I00II=I00II+lO0lIlOI00Il0OI0
+end
+end
+end
+else
+
+      local _t={}
+      for _i=lIOO00OOIO00l,O00lIOIlIIII0I do _t[#_t+1]=tostring(IIlI[_i]) end
+      IIlI[lOOl0O0I0Ill]=table.concat(_t)
+elseif true then
+if 0lIIOI00IOl<197 then
+if 0lIIOI00IOl<192 then
+if 0lIIOI00IOl<180 then
+if 0lIIOI00IOl==175 then
+for _i=lOOl0O0I0Ill,lIOO00OOIO00l do IIlI[_i]=nil end
+end
+else
+IIlI[lOOl0O0I0Ill]=IIlI[lIOO00OOIO00l][IIlI[O00lIOIlIIII0I]]
+end
+else
+
+      IIlI[lOOl0O0I0Ill]=IIlI[lIOO00OOIO00l]+lOI0lIO[IOOlOII0lOOIIII+1]
+elseif true then
+if 0lIIOI00IOl==195 then
+IIlI[lOOl0O0I0Ill]=lOI0lIO[IOOlOII0lOOIIII+1]
+end
+end
+else
+0OlOIIOO0[lIOO00OOIO00l]=IIlI[lOOl0O0I0Ill]
+elseif true then
+if 0lIIOI00IOl<212 then
+if 0lIIOI00IOl<210 then
+if 0lIIOI00IOl==201 then
+
+      local _obj=IIlI[lIOO00OOIO00l]
+      local _m=_obj[lOI0lIO[IOOlOII0lOOIIII+1]]
+      local _args={_obj}
+      for _i=lIOO00OOIO00l+2,lIOO00OOIO00l+O00lIOIlIIII0I-1 do _args[#_args+1]=IIlI[_i] end
+      local _r={_m(table.unpack(_args))}
+      for _i=1,2 do IIlI[lOOl0O0I0Ill+_i-1]=_r[_i] end
+end
+else
+-- unimplemented: TAILCALL
+end
+else
+-- unimplemented: TESTSET
+elseif true then
+if 0lIIOI00IOl==219 then
+if (IIlI[lIOO00OOIO00l]==IIlI[O00lIOIlIIII0I])==(lOOl0O0I0Ill==1) then I00II=I00II+1 end
+end
+end
+end
+end
+end
+  end
+end
+-- boot
+local _rawBytes=0lIIIlOlI0lIIlIllIIllI(I0I0lIOOIlI0Il0I0l)
+-- decrypt bytes in-place
+do local g=OlIOlOlO0I0000llIIIO(OOOIlIl0lO0l000IIII) for i=1,#_rawBytes do local k=(g()%256)~(((i-1)*0x5A)%256) _rawBytes[i]=OOOIlI0OllIlI00OIOlOl({_rawBytes[i]},k):byte() end end
+-- skip 8-byte header
+local _root,_=( function(b,p)
+  local np=p+8
+  local function u8()  local v=b[np] np=np+1 return v end
+  local function u32() local v=b[np]|(b[np+1]<<8)|(b[np+2]<<16)|(b[np+3]<<24) np=np+4 return v end
+  local function str() local n=u32() local t={} for i=1,n do t[i]=string.char(b[np+i-1]) end np=np+n return table.concat(t) end
+  local function proto()
+    local pp={} pp.params=u8() pp.isVararg=u8()==1 pp.maxStack=u8()
+    local ni=u32() pp.instrs={}
+    for i=1,ni do pp.instrs[i]={op=u8(),A=u8(),B=u8(),C=u8(),Bx=u32(),sBx=u32()-(1<<23)} end
+    local nc=u32() pp.consts={}
+    for i=1,nc do
+      local t=u8()
+      if t==0 then pp.consts[i]=nil
+      elseif t==1 then pp.consts[i]=u8()==1
+      elseif t==2 then pp.consts[i]=tonumber(str())
+      else pp.consts[i]=str() end
+    end
+    local np2=u32() pp.protos={}
+    for i=1,np2 do pp.protos[i]=proto() end
+    return pp
+  end
+  return proto(),np
+end)(_rawBytes,1)
+O0IlIlIlOllI0Illl0l0000(_root,{},getfenv and getfenv(0) or _ENV or {})
