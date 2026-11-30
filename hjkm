@@ -4,18 +4,18 @@ local _unpack=table.unpack or unpack
 local _type=type
 local _pcall=pcall
 local _select=select
-local l00lIl00OO0II0OO00l=13980423
-local O0O0l0O0OI0OIOI0lI="$e>Yu)(y:r|+8{+.M5/GJT9cV8,_zc:ipl3C1+u8;S3H8_/,t1^`O25~ywDP5Ck[9VxCyYsB`mc~uZ2rfeN%ZQn2f<fuX:KF/xM}s!5jWBBn[k9F+`)C/A`felv3M+Om;aH7RQ[6h|Q@hdn}bodYSu`B0.aJA5}BN1Z^ImH+IF)<K{E}U8<GCDaC{gnBRCihrsb&x3LZ,4#mc0D]OB/D~8rxD:y_`i7o7p.58_m`WL*)k(F*i7Eu:%A2ZqdK<W;4xmC=D1=>#!NZz|#[uzacn8uO'_*I<?{ZfTo{>d=e>Kg:5p%^+w.FYKb~@(]eHwiG4h6Vno1'{w/WJxV,bRDlEj$a.A17wqRxA)Vf&f$ES,wEQbb4.^R6/9Xu+eM=7o)g.)EEN4vwk6+jI0r@u8bzPK4gn|8<HTq${QcOPn4ukGgWKs<M5lWf#y@^]y'Qi%I_InOyv)*b4mwdF;Km[9L{yF0XP#Y@'zr2fqK4eZO3WY_R`m{!Z;|@<t~*&=Zb<zkZ=]4QI){1wIp8BT6^Z09cqQDh&X>.kw0IDhA':nD{7u=RYhRN<RYB78zKDS8#Xi^<9v'+@!%Lf_JccChrLORF's|!IU?>r%^xn5j=XQc^i)>dqF5*V%|SP7WI&dr`G#nwp#em$`.[E6+E~J[]$}LH|TLrF`(!1f.E]BQ&to(5;B?^GxMMZ,0*|8`.Xz%em^W=<~zDZ>;F.u0aL[1p^h@n4MvaQ>58lf{y_ZPJ}Xu3<WU'se;fh5VSa!IBnlz,i7*6Ms~5?}0gJGbAp3[|Pi<g#tNd^gDQY`}B>J|$zKE;]hq)XZd=a@w4^]cn8Cxo&[249x.RuV0(;%Iv}udadsLm,*zSlEe~2[7M+$n1LfY:%!<4v?Dn/)|k640mUIC`MV<HkOc}a~>/nTm;g*@&[i]MnAR|z>KNo*N@!.@6A_:&Oil?$hou|peZ0^*G)`kTY/'UN2uAYAPcV8,_zc:iSa&W0+u8;S3H8_/,JsHRO25~ywDP5CQNQ.EZyYsB`mc~XOak36N%ZQn2f<fuI,KF/xM}s!5jWBdT9k9Ff=)C/A.+u_ZjB|)k;a;v2We'(t0I&%c~O%OM1A@UiB"
+local lOI0O0l0I0IO000000I=2369795
+local II0O0l00IOlOOOOOlO="W$id_?sYEWxqvq5UIZ#E3ym2/_#WI)FcYE/ACfET`S>zZRS/Ks^~FzfhVX}P,*lhZF,0<^+L_va$;]w5Rr}dR#1[7>tO.7Feqe.{P^]FBU)@7_}4mOEL.Bw&OW[#WDuQM~gQXJ5WF;3gM3ktV)O;Yn^Ds,??1inrw6ls9(#6,S#i~%?`L=Nw=IgMJkW3WY!W)^u2N?9?#!+6=/byx:aw/+28%@%I_Nei8_KQ]5]deTR,)rbQ:|WCeWA'cYK{+wp7PKXbPMuv/z`KGmz?nir/MI!a&:^(?P&hXZzoeZz$)O/!JU$$_$[xmi;=33.QN+/oh.I7}V%6*To+ned}Z!oa55G!xT,Eb4iKvHa^U&]yNR<U@|d2hl|Ids?[zXJvbEaTm(hjmlu){1?ms3m<ZA:]wFN,|sc7qx.qz|RJ;[:U_4%X)<#YRQH},Y@bM&wPI:++/Hxgj86baXGuTn}]~+T9Zbl1D?B3vtoV(|1}_7=[gK(u{Uoav*1D[YwVqLuy3*Nz:9|z:+Pu~%ar+xn;QG`i%o2w{C9R'pmP8XE(]JnJmvxOA2+h,}SXADK9w@BT<ht6%*]:/XhGCfwr(P]+4|yg:xhpz}F{o;YMhjZsjN;DOA'Hh&zg^8m/y7F_XzT%eB{BCfOy9.,/5jOjNrAs9FvnYSGBK!2P[7T2_Z716kwVcZP<4J54~Hbk]&7vXr]nb&|XNgIQ$/=$~.2f/`e_H0.;>Daw$J2{|viEi.gqwcz#Qy^'5QR4C]KtDU6QPx;*Bzfk^Gakvi0_cpGVt);!5}fZ'2MlK4qnbs3Ynq#?g(,p{jJ$@Yn7t9FGMc{%oQ*|,qTDeO~oI@q#e/4G$+Jf$*rD|Cl^lro7<|<xLop>bP6R}BEgsKHGx&t4o)xvv,9.{4q@VZsC9q.1Pwfu4G!S]9lr:vH1jgfzO9j)0g`E|xpS6M41pT+e!)(oIU%ka]A/e7P8=S9Vm3+#3GODRJ_}XXjf!Ck*;%Jn>M;B'@m%0N><eX_8t.]y<^&)e.=QTD=<~nu(+d&63pY'W}B0|%@eeljmt+yELynUSFmLf/%{9c6].e#=^z09/;)[DX!rPdrv#7IJvLcg@|)!c8A"
 -- LCG
-local function IllllIIOlOOlI0OIOI0O(s)
+local function l00000lO0IOI0OIIlll0(s)
   local a,c,m2=1664525,1013904223,4294967296
   return function() s=((a*s+c)%m2) return s end
 end
 -- Base91 decode  → raw number array
-local O0l0llllO0lOIlI00OOII0
+local l0IO00I00lIlIOlOOIOOll
 do
   local T="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!#$%&()*+,./:;<=>?@[]^_`{|}~'"
-  O0l0llllO0lOIlI00OOII0=function(s)
+  l0IO00I00lIlIOlOOIOOll=function(s)
     local o,b,n,v={},0,0,-1
     for i=1,#s do
       local p=T:find(s:sub(i,i),1,true)
@@ -36,7 +36,7 @@ do
 end
 -- decrypt bytes
 local function _decrypt(raw,s)
-  local g=IllllIIOlOOlI0OIOI0O(s)
+  local g=l00000lO0IOI0OIIlll0(s)
   for i=1,#raw do
     local k=(g()%256)~(((i-1)*0x5A)%256)
     raw[i]=raw[i]~k
@@ -84,275 +84,275 @@ end
 -- upvalue cell: a table box so closures share mutations
 local function _mkCell(v) return {v=v} end
 -- VM
-local function 00OI00Il0IlOIOIO0Il0I0O(proto,upvals,lO000IOOl0,...)
-  local I0lI
-  if table.create then I0lI=table.create(proto.maxStack+16,nil)
-  else I0lI={} end
+local function OlII0l0llIlIII00OIOIlI0(proto,upvals,O0O0IllOI0,...)
+  local lIO0
+  if table.create then lIO0=table.create(proto.maxStack+16,nil)
+  else lIO0={} end
   -- vararg handling: collect ... into array, track top
-  local IOI000O0OOOI0IIOIOlI0OlI0I={...}
-  local 00lI0OO0OOOOl0l0llOOO0O0llO=_select('#',...)
-  for _i=1,proto.params do I0lI[_i]=IOI000O0OOOI0IIOIOlI0OlI0I[_i] end
-  local I0IO0=1
-  local lllI0I=proto.instrs
-  local 0I0OlIl=proto.consts
-  local IOOOO0O0=proto.protos
-  local Ol00lIO0l=upvals
+  local IIlIIOl00l00OOIlI0OOlO0OIl={...}
+  local IlO0ll0IllOIIOl0OlO0OIlO0OI=_select('#',...)
+  for _i=1,proto.params do lIO0[_i]=IIlIIOl00l00OOIlI0OOlO0OIl[_i] end
+  local OIIIl=1
+  local lOIOOl=proto.instrs
+  local O0OOI0I=proto.consts
+  local IO00OIOI=proto.protos
+  local IlO0OI0II=upvals
   while true do
-    local ins=lllI0I[I0IO0]
-    I0IO0=I0IO0+1
-    local 0OIOOI0l0lO=ins.op
-    local II0IOOl0I00I=ins.A+1
-    local O00lOOII00OOl=ins.B+1
-    local Ol0OOIlOlOlIll=ins.C+1
-    local IOOOIlIlIOOOOOl=ins.Bx
-    local lIIlOlI000lO0III=ins.sBx
-    if 0OIOOI0l0lO<110 then
-if 0OIOOI0l0lO<57 then
-if 0OIOOI0l0lO<28 then
-if 0OIOOI0l0lO<14 then
-if 0OIOOI0l0lO<11 then
-if 0OIOOI0l0lO==3 then
-I0lI[II0IOOl0I00I]=I0lI[O00lOOII00OOl]%I0lI[Ol0OOIlOlOlIll]
+    local ins=lOIOOl[OIIIl]
+    OIIIl=OIIIl+1
+    local O0O0IlIOI0I=ins.op
+    local ll00IIlIOl0O=ins.A+1
+    local OOIll00Ol0O0I=ins.B+1
+    local ll0I00IO0lOlO0=ins.C+1
+    local I00OlOllIIIO0II=ins.Bx
+    local IOIIO0lI00l0IlO0=ins.sBx
+    if O0O0IlIOI0I<146 then
+if O0O0IlIOI0I<74 then
+if O0O0IlIOI0I<43 then
+if O0O0IlIOI0I<15 then
+if O0O0IlIOI0I<10 then
+if O0O0IlIOI0I==1 then
+if (lIO0[ll00IIlIOl0O] and 1 or 0)~=ll0I00IO0lOlO0 then OIIIl=OIIIl+1 end
+end
+else
+if (lIO0[OOIll00Ol0O0I]==lIO0[ll0I00IO0lOlO0])~=(ll00IIlIOl0O==1) then OIIIl=OIIIl+1 end
 end
 else
 
-      local _itr=I0lI[II0IOOl0I00I]
-      local _s,_v=I0lI[II0IOOl0I00I+1],I0lI[II0IOOl0I00I+2]
-      local _r={_itr(_s,_v)}
-      if _r[1]==nil then I0IO0=I0IO0+1
-      else
-        I0lI[II0IOOl0I00I+2]=_r[1]
-        for _i=1,Ol0OOIlOlOlIll-1 do I0lI[II0IOOl0I00I+2+_i]=_r[_i] end
-      end
-end
-else
-
-      I0lI[II0IOOl0I00I]=I0lI[II0IOOl0I00I]+I0lI[II0IOOl0I00I+2]
-      if (I0lI[II0IOOl0I00I+2]>0 and I0lI[II0IOOl0I00I]<=I0lI[II0IOOl0I00I+1])
-        or (I0lI[II0IOOl0I00I+2]<=0 and I0lI[II0IOOl0I00I]>=I0lI[II0IOOl0I00I+1]) then
-        I0lI[II0IOOl0I00I+3]=I0lI[II0IOOl0I00I]
-        I0IO0=I0IO0+lIIlOlI000lO0III
-      end
+      lIO0[ll00IIlIOl0O]=lIO0[ll00IIlIOl0O]-lIO0[ll00IIlIOl0O+2]
+      OIIIl=OIIIl+IOIIO0lI00l0IlO0
 elseif true then
-if 0OIOOI0l0lO<18 then
-if 0OIOOI0l0lO==17 then
-if (I0lI[O00lOOII00OOl]<I0lI[Ol0OOIlOlOlIll])~=(II0IOOl0I00I==1) then I0IO0=I0IO0+1 end
+if O0O0IlIOI0I<41 then
+if O0O0IlIOI0I==32 then
+for _i=ll00IIlIOl0O,ll00IIlIOl0O+(OOIll00Ol0O0I) do lIO0[_i]=nil end
+end
+else
+lIO0[ll00IIlIOl0O]=lIO0[OOIll00Ol0O0I]*lIO0[ll0I00IO0lOlO0]
+end
+end
+else
+lIO0[ll00IIlIOl0O]={}
+elseif true then
+if O0O0IlIOI0I<63 then
+if O0O0IlIOI0I<59 then
+if O0O0IlIOI0I==56 then
+
+      if (lIO0[OOIll00Ol0O0I] and 1 or 0)==ll0I00IO0lOlO0 then
+        lIO0[ll00IIlIOl0O]=lIO0[OOIll00Ol0O0I]
+      else OIIIl=OIIIl+1 end
 end
 else
 
-      local _ip=IOOOIlIlIOOOOOl
-      local _inner=IOOOO0O0[_ip+1]
+      local _fn=O0O0IllOI0[O0OOI0I[I00OlOllIIIO0II+1]]
+      local _args={}
+      for _i=ll00IIlIOl0O+1,ll00IIlIOl0O+ll0I00IO0lOlO0-1 do _args[#_args+1]=lIO0[_i] end
+      local _r={_fn(_unpack(_args))}
+      for _i=1,2 do lIO0[ll00IIlIOl0O+_i-1]=_r[_i] end
+end
+else
+
+      local _ip=I00OlOllIIIO0II
+      local _inner=IO00OIOI[_ip+1]
       local _ups={}
       -- inherit parent upvalues as cells
-      for _i,_cell in ipairs(Ol00lIO0l) do _ups[_i]=_cell end
+      for _i,_cell in ipairs(IlO0OI0II) do _ups[_i]=_cell end
       -- create new cells for locals captured by this closure
       for _si=1,_inner.params do
-        if I0lI[_si]~=nil then
-          _ups[_si]={v=I0lI[_si]}
+        if lIO0[_si]~=nil then
+          _ups[_si]={v=lIO0[_si]}
         end
       end
-      local _innerEnv=lO000IOOl0
-      I0lI[II0IOOl0I00I]=function(...)
-        return 00OI00Il0IlOIOIO0Il0I0O(_inner,_ups,_innerEnv,...)
+      local _innerEnv=O0O0IllOI0
+      lIO0[ll00IIlIOl0O]=function(...)
+        return OlII0l0llIlIII00OIOIlI0(_inner,_ups,_innerEnv,...)
       end
-end
-end
-else
-I0lI[II0IOOl0I00I]=lO000IOOl0[0I0OlIl[IOOOIlIlIOOOOOl+1]]
 elseif true then
-if 0OIOOI0l0lO<51 then
-if 0OIOOI0l0lO<49 then
-if 0OIOOI0l0lO==29 then
-I0lI[II0IOOl0I00I]=I0lI[O00lOOII00OOl][I0lI[Ol0OOIlOlOlIll]]
-end
-else
-if Ol00lIO0l[O00lOOII00OOl] then Ol00lIO0l[O00lOOII00OOl].v=I0lI[II0IOOl0I00I] end
-end
-else
-I0lI[II0IOOl0I00I+1]=I0lI[O00lOOII00OOl]; I0lI[II0IOOl0I00I]=I0lI[O00lOOII00OOl][I0lI[Ol0OOIlOlOlIll]]
-elseif true then
-if 0OIOOI0l0lO==55 then
-I0lI[II0IOOl0I00I]=Ol00lIO0l[O00lOOII00OOl] and Ol00lIO0l[O00lOOII00OOl].v or nil
+if O0O0IlIOI0I==71 then
+lIO0[ll00IIlIOl0O]=O0OOI0I[I00OlOllIIIO0II+1]
 end
 end
-end
-else
-I0IO0=I0IO0+lIIlOlI000lO0III
-elseif true then
-if 0OIOOI0l0lO<82 then
-if 0OIOOI0l0lO<74 then
-if 0OIOOI0l0lO<64 then
-if 0OIOOI0l0lO==62 then
-I0lI[II0IOOl0I00I]=-I0lI[O00lOOII00OOl]
-end
-else
-
-      local _start=(Ol0OOIlOlOlIll-1)*50
-      for _i=1,O00lOOII00OOl do I0lI[II0IOOl0I00I][_start+_i]=I0lI[II0IOOl0I00I+_i] end
-end
-else
-
-      local _obj=I0lI[O00lOOII00OOl]
-      local _m=_obj[0I0OlIl[IOOOIlIlIOOOOOl+1]]
-      local _args={_obj}
-      for _i=O00lOOII00OOl+2,O00lOOII00OOl+Ol0OOIlOlOlIll-1 do _args[#_args+1]=I0lI[_i] end
-      local _r={_m(_unpack(_args))}
-      for _i=1,2 do I0lI[II0IOOl0I00I+_i-1]=_r[_i] end
-elseif true then
-if 0OIOOI0l0lO==80 then
-I0lI[II0IOOl0I00I][I0lI[O00lOOII00OOl]]=I0lI[Ol0OOIlOlOlIll]
-end
-end
-else
-I0lI[II0IOOl0I00I]=0I0OlIl[IOOOIlIlIOOOOOl+1]
-elseif true then
-if 0OIOOI0l0lO<102 then
-if 0OIOOI0l0lO<98 then
-if 0OIOOI0l0lO==94 then
-if (I0lI[O00lOOII00OOl]<=I0lI[Ol0OOIlOlOlIll])~=(II0IOOl0I00I==1) then I0IO0=I0IO0+1 end
-end
-else
-
-      local _vn=O00lOOII00OOl-1
-      if _vn<0 then _vn=00lI0OO0OOOOl0l0llOOO0O0llO end
-      for _i=1,_vn do I0lI[II0IOOl0I00I+_i-1]=IOI000O0OOOI0IIOIOlI0OlI0I[_i] end
-end
-else
-I0lI[II0IOOl0I00I]=O00lOOII00OOl==1; if Ol0OOIlOlOlIll==1 then I0IO0=I0IO0+1 end
-elseif true then
-if 0OIOOI0l0lO==105 then
-
-      I0lI[II0IOOl0I00I]=I0lI[II0IOOl0I00I]-I0lI[II0IOOl0I00I+2]
-      I0IO0=I0IO0+lIIlOlI000lO0III
-end
-end
-end
-end
-else
-I0lI[II0IOOl0I00I]=I0lI[O00lOOII00OOl]^I0lI[Ol0OOIlOlOlIll]
-elseif true then
-if 0OIOOI0l0lO<180 then
-if 0OIOOI0l0lO<145 then
-if 0OIOOI0l0lO<124 then
-if 0OIOOI0l0lO<122 then
-if 0OIOOI0l0lO==112 then
-I0lI[II0IOOl0I00I]=not I0lI[O00lOOII00OOl]
-end
-else
-
-      local _fn=lO000IOOl0[0I0OlIl[IOOOIlIlIOOOOOl+1]]
-      local _args={}
-      for _i=II0IOOl0I00I+1,II0IOOl0I00I+Ol0OOIlOlOlIll-1 do _args[#_args+1]=I0lI[_i] end
-      local _r={_fn(_unpack(_args))}
-      for _i=1,2 do I0lI[II0IOOl0I00I+_i-1]=_r[_i] end
 end
 else
 
       local _r={}
-      local _rn=O00lOOII00OOl-1
+      local _rn=OOIll00Ol0O0I-1
       if _rn<0 then
-        for _i=II0IOOl0I00I,00lI0OO0OOOOl0l0llOOO0O0llO+1 do _r[#_r+1]=I0lI[_i] end
+        for _i=ll00IIlIOl0O,IlO0ll0IllOIIOl0OlO0OIlO0OI+1 do _r[#_r+1]=lIO0[_i] end
       else
-        for _i=0,_rn-1 do _r[#_r+1]=I0lI[II0IOOl0I00I+_i] end
+        for _i=0,_rn-1 do _r[#_r+1]=lIO0[ll00IIlIOl0O+_i] end
       end
       return _unpack(_r)
 elseif true then
-if 0OIOOI0l0lO<144 then
-if 0OIOOI0l0lO==142 then
-
-      I0lI[II0IOOl0I00I]=I0lI[O00lOOII00OOl]+0I0OlIl[IOOOIlIlIOOOOOl+1]
+if O0O0IlIOI0I<96 then
+if O0O0IlIOI0I<83 then
+if O0O0IlIOI0I<81 then
+if O0O0IlIOI0I==79 then
+lIO0[ll00IIlIOl0O]=lIO0[OOIll00Ol0O0I]/lIO0[ll0I00IO0lOlO0]
 end
 else
-for _i=II0IOOl0I00I,II0IOOl0I00I+(O00lOOII00OOl) do I0lI[_i]=nil end
-end
+lIO0[ll00IIlIOl0O]=lIO0[OOIll00Ol0O0I]
 end
 else
-if (I0lI[II0IOOl0I00I] and 1 or 0)~=Ol0OOIlOlOlIll then I0IO0=I0IO0+1 end
+if (lIO0[OOIll00Ol0O0I]<=lIO0[ll0I00IO0lOlO0])~=(ll00IIlIOl0O==1) then OIIIl=OIIIl+1 end
 elseif true then
-if 0OIOOI0l0lO<169 then
-if 0OIOOI0l0lO<155 then
-if 0OIOOI0l0lO==151 then
+if O0O0IlIOI0I==91 then
 
-      local _t={}
-      for _i=O00lOOII00OOl,Ol0OOIlOlOlIll do _t[#_t+1]=tostring(I0lI[_i]) end
-      I0lI[II0IOOl0I00I]=table.concat(_t)
-end
-else
-
-      local _fn=I0lI[II0IOOl0I00I]
+      local _fn=lIO0[ll00IIlIOl0O]
       local _args={}
-      local _argc=O00lOOII00OOl-1
-      if _argc<0 then _argc=00lI0OO0OOOOl0l0llOOO0O0llO end
-      for _i=1,_argc do _args[_i]=I0lI[II0IOOl0I00I+_i] end
+      local _argc=OOIll00Ol0O0I-1
+      if _argc<0 then _argc=IlO0ll0IllOIIOl0OlO0OIlO0OI end
+      for _i=1,_argc do _args[_i]=lIO0[ll00IIlIOl0O+_i] end
       local _r={_fn(_unpack(_args,1,_argc))}
-      local _rc=Ol0OOIlOlOlIll-1
+      local _rc=ll0I00IO0lOlO0-1
       if _rc<0 then
         -- return all into stack, update TOP
-        for _i=1,#_r do I0lI[II0IOOl0I00I+_i-1]=_r[_i] end
-        00lI0OO0OOOOl0l0llOOO0O0llO=II0IOOl0I00I+#_r-2
+        for _i=1,#_r do lIO0[ll00IIlIOl0O+_i-1]=_r[_i] end
+        IlO0ll0IllOIIOl0OlO0OIlO0OI=ll00IIlIOl0O+#_r-2
       else
-        for _i=1,_rc do I0lI[II0IOOl0I00I+_i-1]=_r[_i] end
-        for _i=#_r+1,_rc do I0lI[II0IOOl0I00I+_i-1]=nil end
+        for _i=1,_rc do lIO0[ll00IIlIOl0O+_i-1]=_r[_i] end
+        for _i=#_r+1,_rc do lIO0[ll00IIlIOl0O+_i-1]=nil end
+      end
+end
+end
+else
+lIO0[ll00IIlIOl0O]=O0O0IllOI0[O0OOI0I[I00OlOllIIIO0II+1]]
+elseif true then
+if O0O0IlIOI0I<116 then
+if O0O0IlIOI0I<103 then
+if O0O0IlIOI0I==99 then
+lIO0[ll00IIlIOl0O]=lIO0[OOIll00Ol0O0I]%lIO0[ll0I00IO0lOlO0]
+end
+else
+lIO0[ll00IIlIOl0O]=lIO0[OOIll00Ol0O0I]+lIO0[ll0I00IO0lOlO0]
+end
+else
+lIO0[ll00IIlIOl0O]=#lIO0[OOIll00Ol0O0I]
+elseif true then
+if O0O0IlIOI0I==127 then
+
+      local _obj=lIO0[OOIll00Ol0O0I]
+      local _m=_obj[O0OOI0I[I00OlOllIIIO0II+1]]
+      local _args={_obj}
+      for _i=OOIll00Ol0O0I+2,OOIll00Ol0O0I+ll0I00IO0lOlO0-1 do _args[#_args+1]=lIO0[_i] end
+      local _r={_m(_unpack(_args))}
+      for _i=1,2 do lIO0[ll00IIlIOl0O+_i-1]=_r[_i] end
+end
+end
+end
+end
+else
+lIO0[ll00IIlIOl0O+1]=lIO0[OOIll00Ol0O0I]; lIO0[ll00IIlIOl0O]=lIO0[OOIll00Ol0O0I][lIO0[ll0I00IO0lOlO0]]
+elseif true then
+if O0O0IlIOI0I<183 then
+if O0O0IlIOI0I<167 then
+if O0O0IlIOI0I<154 then
+if O0O0IlIOI0I<149 then
+if O0O0IlIOI0I==148 then
+lIO0[ll00IIlIOl0O]=IlO0OI0II[OOIll00Ol0O0I] and IlO0OI0II[OOIll00Ol0O0I].v or nil
+end
+else
+lIO0[ll00IIlIOl0O]=OOIll00Ol0O0I==1; if ll0I00IO0lOlO0==1 then OIIIl=OIIIl+1 end
+end
+else
+lIO0[ll00IIlIOl0O][lIO0[OOIll00Ol0O0I]]=lIO0[ll0I00IO0lOlO0]
+elseif true then
+if O0O0IlIOI0I<164 then
+if O0O0IlIOI0I==162 then
+
+      local _start=(ll0I00IO0lOlO0-1)*50
+      for _i=1,OOIll00Ol0O0I do lIO0[ll00IIlIOl0O][_start+_i]=lIO0[ll00IIlIOl0O+_i] end
+end
+else
+OIIIl=OIIIl+IOIIO0lI00l0IlO0
+end
+end
+else
+lIO0[ll00IIlIOl0O]=not lIO0[OOIll00Ol0O0I]
+elseif true then
+if O0O0IlIOI0I<174 then
+if O0O0IlIOI0I<172 then
+if O0O0IlIOI0I==170 then
+if (lIO0[OOIll00Ol0O0I]<lIO0[ll0I00IO0lOlO0])~=(ll00IIlIOl0O==1) then OIIIl=OIIIl+1 end
+end
+else
+lIO0[ll00IIlIOl0O]=-lIO0[OOIll00Ol0O0I]
+end
+else
+
+      local _itr=lIO0[ll00IIlIOl0O]
+      local _s,_v=lIO0[ll00IIlIOl0O+1],lIO0[ll00IIlIOl0O+2]
+      local _r={_itr(_s,_v)}
+      if _r[1]==nil then OIIIl=OIIIl+1
+      else
+        lIO0[ll00IIlIOl0O+2]=_r[1]
+        for _i=1,ll0I00IO0lOlO0-1 do lIO0[ll00IIlIOl0O+2+_i]=_r[_i] end
+      end
+elseif true then
+if O0O0IlIOI0I==176 then
+lIO0[ll00IIlIOl0O]=lIO0[OOIll00Ol0O0I]^lIO0[ll0I00IO0lOlO0]
+end
+end
+end
+else
+
+      local _obj=lIO0[OOIll00Ol0O0I]
+      local _m=_obj[O0OOI0I[I00OlOllIIIO0II+1]]
+      local _args={_obj}
+      for _i=OOIll00Ol0O0I+1,OOIll00Ol0O0I+ll0I00IO0lOlO0-2 do _args[#_args+1]=lIO0[_i] end
+      local _r={_m(_unpack(_args))}
+      for _i=1,2 do lIO0[ll00IIlIOl0O+_i-1]=_r[_i] end
+elseif true then
+if O0O0IlIOI0I<195 then
+if O0O0IlIOI0I<192 then
+if O0O0IlIOI0I<189 then
+if O0O0IlIOI0I==186 then
+lIO0[ll00IIlIOl0O]=lIO0[OOIll00Ol0O0I]-lIO0[ll0I00IO0lOlO0]
+end
+else
+
+      local _fn=lIO0[ll00IIlIOl0O]
+      local _args={}
+      local _argc=OOIll00Ol0O0I-1
+      if _argc<0 then _argc=IlO0ll0IllOIIOl0OlO0OIlO0OI end
+      for _i=1,_argc do _args[_i]=lIO0[ll00IIlIOl0O+_i] end
+      return _fn(_unpack(_args,1,_argc))
+end
+else
+lIO0[ll00IIlIOl0O]=lIO0[OOIll00Ol0O0I][lIO0[ll0I00IO0lOlO0]]
+elseif true then
+if O0O0IlIOI0I==193 then
+
+      local _vn=OOIll00Ol0O0I-1
+      if _vn<0 then _vn=IlO0ll0IllOIIOl0OlO0OIlO0OI end
+      for _i=1,_vn do lIO0[ll00IIlIOl0O+_i-1]=IIlIIOl00l00OOIlI0OOlO0OIl[_i] end
+end
+end
+else
+O0O0IllOI0[O0OOI0I[I00OlOllIIIO0II+1]]=lIO0[ll00IIlIOl0O]
+elseif true then
+if O0O0IlIOI0I<207 then
+if O0O0IlIOI0I<203 then
+if O0O0IlIOI0I==201 then
+
+      local _t={}
+      for _i=OOIll00Ol0O0I,ll0I00IO0lOlO0 do _t[#_t+1]=tostring(lIO0[_i]) end
+      lIO0[ll00IIlIOl0O]=table.concat(_t)
+end
+else
+
+      lIO0[ll00IIlIOl0O]=lIO0[ll00IIlIOl0O]+lIO0[ll00IIlIOl0O+2]
+      if (lIO0[ll00IIlIOl0O+2]>0 and lIO0[ll00IIlIOl0O]<=lIO0[ll00IIlIOl0O+1])
+        or (lIO0[ll00IIlIOl0O+2]<=0 and lIO0[ll00IIlIOl0O]>=lIO0[ll00IIlIOl0O+1]) then
+        lIO0[ll00IIlIOl0O+3]=lIO0[ll00IIlIOl0O]
+        OIIIl=OIIIl+IOIIO0lI00l0IlO0
       end
 end
 else
-if (I0lI[O00lOOII00OOl]==I0lI[Ol0OOIlOlOlIll])~=(II0IOOl0I00I==1) then I0IO0=I0IO0+1 end
-elseif true then
-if 0OIOOI0l0lO==170 then
-I0lI[II0IOOl0I00I]=I0lI[O00lOOII00OOl]-I0lI[Ol0OOIlOlOlIll]
-end
-end
-end
-else
-I0lI[II0IOOl0I00I]=I0lI[O00lOOII00OOl]
-elseif true then
-if 0OIOOI0l0lO<201 then
-if 0OIOOI0l0lO<196 then
-if 0OIOOI0l0lO<193 then
-if 0OIOOI0l0lO==187 then
-I0lI[II0IOOl0I00I]={}
-end
-else
-I0lI[II0IOOl0I00I]=#I0lI[O00lOOII00OOl]
-end
-else
 
-      if (I0lI[O00lOOII00OOl] and 1 or 0)==Ol0OOIlOlOlIll then
-        I0lI[II0IOOl0I00I]=I0lI[O00lOOII00OOl]
-      else I0IO0=I0IO0+1 end
+      lIO0[ll00IIlIOl0O]=lIO0[OOIll00Ol0O0I]+O0OOI0I[I00OlOllIIIO0II+1]
 elseif true then
-if 0OIOOI0l0lO==200 then
-
-      local _fn=I0lI[II0IOOl0I00I]
-      local _args={}
-      local _argc=O00lOOII00OOl-1
-      if _argc<0 then _argc=00lI0OO0OOOOl0l0llOOO0O0llO end
-      for _i=1,_argc do _args[_i]=I0lI[II0IOOl0I00I+_i] end
-      return _fn(_unpack(_args,1,_argc))
-end
-end
-else
-I0lI[II0IOOl0I00I]=I0lI[O00lOOII00OOl]+I0lI[Ol0OOIlOlOlIll]
-elseif true then
-if 0OIOOI0l0lO<215 then
-if 0OIOOI0l0lO<206 then
-if 0OIOOI0l0lO==203 then
-
-      local _obj=I0lI[O00lOOII00OOl]
-      local _m=_obj[0I0OlIl[IOOOIlIlIOOOOOl+1]]
-      local _args={_obj}
-      for _i=O00lOOII00OOl+1,O00lOOII00OOl+Ol0OOIlOlOlIll-2 do _args[#_args+1]=I0lI[_i] end
-      local _r={_m(_unpack(_args))}
-      for _i=1,2 do I0lI[II0IOOl0I00I+_i-1]=_r[_i] end
-end
-else
-I0lI[II0IOOl0I00I]=I0lI[O00lOOII00OOl]*I0lI[Ol0OOIlOlOlIll]
-end
-else
-lO000IOOl0[0I0OlIl[IOOOIlIlIOOOOOl+1]]=I0lI[II0IOOl0I00I]
-elseif true then
-if 0OIOOI0l0lO==218 then
-I0lI[II0IOOl0I00I]=I0lI[O00lOOII00OOl]/I0lI[Ol0OOIlOlOlIll]
+if O0O0IlIOI0I==211 then
+if IlO0OI0II[OOIll00Ol0O0I] then IlO0OI0II[OOIll00Ol0O0I].v=lIO0[ll00IIlIOl0O] end
 end
 end
 end
@@ -361,8 +361,8 @@ end
   end
 end
 -- boot
-local _rawBytes=O0l0llllO0lOIlI00OOII0(O0O0l0O0OI0OIOI0lI)
-_decrypt(_rawBytes,l00lIl00OO0II0OO00l)
+local _rawBytes=l0IO00I00lIlIOlOOIOOll(II0O0l00IOlOOOOOlO)
+_decrypt(_rawBytes,lOI0O0l0I0IO000000I)
 -- skip 8-byte header (magic + seed)
 local _root,_=_parseProto(_rawBytes,9)
 -- resolve env: executor getgenv > getfenv(0) > _ENV
@@ -376,4 +376,4 @@ do
     else _env=_ENV or {} end
   end
 end
-00OI00Il0IlOIOIO0Il0I0O(_root,{},_env)
+OlII0l0llIlIII00OIOIlI0(_root,{},_env)
