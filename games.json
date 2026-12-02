@@ -1,0 +1,17 @@
+{
+  "games": [
+    {
+      "name": "Beyond Nen",
+      "place_id": 6016716328,
+      "status": "online",
+      "description": "Auto farm, exam, quests, gathering, ESP and more."
+    },
+    {
+      "name": "More games soon",
+      "tag": "Suggest a game",
+      "place_id": null,
+      "status": "soon",
+      "description": "Request the next game in the Discord."
+    }
+  ]
+}
