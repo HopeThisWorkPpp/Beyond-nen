@@ -71,8 +71,35 @@ lib.KeySystem({
 })
 
 if not accepted then return end
-ENV.Zentynal = { tier = info and info.tier or "free", expires_at = info and info.expires_at, hwid = HWID, discord = DISCORD, supported = gameScript ~= nil }
-if not gameScript then return end -- key accepted and saved; unsupported game, hub UI stays open
+local tier = info and info.tier or "free"
+ENV.Zentynal = { tier = tier, expires_at = info and info.expires_at, hwid = HWID, discord = DISCORD, supported = gameScript ~= nil }
+
+if not gameScript then
+	-- Unsupported game. A saved key skips the key screen, so without this nothing would appear.
+	-- Open the hub window so the player knows the key worked and the game just isn't supported yet.
+	local window = lib.CreateWindow({
+		Title = "Zentynal Hub",
+		Subtitle = "Game not supported",
+		Discord = DISCORD,
+		Plan = (string.lower(tostring(tier)) == "premium") and "Premium" or "Free",
+	})
+	window:BuildHome({ Discord = DISCORD })
+
+	local gamesTab = window:AddTab("Games", "Games")
+	local s = gamesTab:Section("This game")
+	s:Label("This game isn't supported yet.")
+	s:Label("Place ID: " .. tostring(game.PlaceId))
+	s:Label("Your key is saved. Supported games load right away.")
+	s:Button({ Text = "Copy Place ID (to suggest this game)", Callback = function()
+		if isFn(setclipboard) then pcall(setclipboard, tostring(game.PlaceId)) end
+		window:Notify({ Title = "Copied", Content = "Place ID copied. Post it in the Discord suggestions channel.", Duration = 5 })
+	end })
+
+	window:BuildInterface(window:AddTab("Settings", "Settings"))
+	window:Notify({ Title = "Zentynal Hub", Content = "Key accepted. This game isn't supported yet.", Duration = 6 })
+	return
+end
+
 lib.DestroyAll()
 local fn, err = loadstring(gameScript, "@Zentynal-" .. tostring(info and info.game or "game"))
 if not fn then error("[Zentynal] Game script failed to compile: " .. tostring(err)) end
