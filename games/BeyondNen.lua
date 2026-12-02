@@ -2324,10 +2324,7 @@ task.delay(0.5, function()
 
 	local s7 = tSet:Section("Credits")
 	s7:Label("Beyond Nen Hub — Zentynal Hub v" .. tostring(Hub.Version))
-	s7:Label(LIB_URL)
-	s7:Button({Text="Copy Lib URL", Callback=function()
-		if clipSet then clipSet(LIB_URL) notify("Lib URL copied") end
-	end})
+	s7:Label("Made by the Zentynal team. Thanks for using the hub!")
 end)
 
 local function destroy()
