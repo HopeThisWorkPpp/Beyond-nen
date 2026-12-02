@@ -27,7 +27,7 @@ local function isFn(x) return type(x) == "function" end
 local REPO = "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/"
 
 local Hub = {
-	Version = "3.0.0",
+	Version = "3.1.0",
 	REPO = REPO,
 	LIB_URL = REPO .. "ZentynalLib.lua",
 	GAMES_URL = REPO .. "games.json",
@@ -543,6 +543,211 @@ function Hub.GamesTab(window, opts)
 end
 
 -- ═══════════════════════════════════════════════════════════════════════
+-- Zentynal profile (saved on this device only)
+-- ═══════════════════════════════════════════════════════════════════════
+local PROFILE_DIR, PROFILE_FILE = "Zentynal", "Zentynal/profile.json"
+local function libMask(name)
+	name = tostring(name or "")
+	if #name <= 2 then return name end
+	return name:sub(1, 2) .. string.rep("*", math.min(#name - 2, 12))
+end
+
+function Hub.LoadProfile()
+	if Hub._profile then return Hub._profile end
+	local p
+	pcall(function()
+		if isFn(isfile) and isfile(PROFILE_FILE) then p = HttpService:JSONDecode(readfile(PROFILE_FILE)) end
+	end)
+	if type(p) ~= "table" then p = {} end
+	if p.mask == nil then p.mask = true end
+	p.sessions = tonumber(p.sessions) or 0
+	p.first = tonumber(p.first) or os.time()
+	Hub._profile = p
+	return p
+end
+
+function Hub.SaveProfile()
+	local p = Hub.LoadProfile()
+	pcall(function()
+		if isFn(makefolder) and isFn(isfolder) and not isfolder(PROFILE_DIR) then makefolder(PROFILE_DIR) end
+		if isFn(writefile) then writefile(PROFILE_FILE, HttpService:JSONEncode(p)) end
+	end)
+end
+
+-- one session per launch (teleport re-runs within a minute are not counted twice)
+local function countSession()
+	local p = Hub.LoadProfile()
+	if Hub._counted then return end
+	Hub._counted = true
+	local now = os.time()
+	if not p.last or now - (tonumber(p.last) or 0) > 60 then p.sessions += 1 end
+	p.last = now
+	Hub.SaveProfile()
+end
+
+function Hub.ShownName()
+	local p = Hub.LoadProfile()
+	return p.mask and libMask(LocalPlayer.Name) or LocalPlayer.Name
+end
+
+local nameLabels = setmetatable({}, { __mode = "k" }) -- label -> prefix
+local maskListeners = {}
+local function refreshNames()
+	for l, prefix in pairs(nameLabels) do
+		if l.Parent then pcall(function() l.Text = prefix .. Hub.ShownName() end) end
+	end
+	for _, fn in ipairs(maskListeners) do pcall(fn, Hub.LoadProfile().mask) end
+end
+
+function Hub.SetMask(v)
+	local p = Hub.LoadProfile()
+	v = v and true or false
+	if p.mask == v then return end
+	p.mask = v
+	Hub.SaveProfile()
+	refreshNames()
+end
+
+-- days since 1970-01-01 for a UTC civil date
+local function daysFromCivil(y, m, d)
+	y = (m <= 2) and (y - 1) or y
+	local era = math.floor(y / 400)
+	local yoe = y - era * 400
+	local mp = (m + 9) % 12
+	local doy = math.floor((153 * mp + 2) / 5) + d - 1
+	local doe = yoe * 365 + math.floor(yoe / 4) - math.floor(yoe / 100) + doy
+	return era * 146097 + doe - 719468
+end
+
+local function expiryEpoch(v)
+	if v == nil then return nil end
+	local n = tonumber(v)
+	if n then return n > 1e11 and math.floor(n / 1000) or n end
+	local y, mo, d, h, mi, s = tostring(v):match("(%d+)%-(%d+)%-(%d+)[T ](%d+):(%d+):(%d+)")
+	if not y then return nil end
+	local t = daysFromCivil(tonumber(y), tonumber(mo), tonumber(d)) * 86400 + tonumber(h) * 3600 + tonumber(mi) * 60 + tonumber(s)
+	local sign, oh, om = tostring(v):match("([%+%-])(%d%d):?(%d%d)$")
+	if sign then
+		local off = tonumber(oh) * 3600 + tonumber(om) * 60
+		t = sign == "+" and (t - off) or (t + off)
+	end
+	return t
+end
+
+function Hub.KeyTimeLeft()
+	local z = ENV.Zentynal or {}
+	local exp = expiryEpoch(z.expires_at)
+	if not exp then
+		return (string.lower(tostring(z.tier or "free")) == "premium") and "Lifetime" or "No expiry"
+	end
+	local left = exp - os.time()
+	if left <= 0 then return "Expired" end
+	local d, h, m = math.floor(left / 86400), math.floor(left % 86400 / 3600), math.floor(left % 3600 / 60)
+	if d > 0 then return d .. "d " .. h .. "h" end
+	if h > 0 then return h .. "h " .. m .. "m" end
+	return math.max(m, 1) .. "m"
+end
+
+local function tile(parent, title, order)
+	local t = mk("Frame", { BorderSizePixel = 0, LayoutOrder = order }, parent)
+	corner(t, 8)
+	paint(t, { BackgroundColor3 = "tile" })
+	local st = mk("UIStroke", { Thickness = 1, Transparency = 0.4 }, t)
+	paint(st, { Color = "stroke" })
+	mk("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 7) }, t)
+	text(t, { Text = string.upper(title), Size = 10, Font = Enum.Font.GothamBold, Color = "textMute", Box = UDim2.new(1, 0, 0, 13) })
+	return text(t, { Text = "...", Size = 14, Font = Enum.Font.GothamBold, Box = UDim2.new(1, 0, 0, 18), Pos = UDim2.fromOffset(0, 16), Truncate = true })
+end
+
+-- Fills the Home "Welcome" section with the Zentynal profile card
+function Hub.ProfileCard(window, home)
+	local p = Hub.LoadProfile()
+	local z = ENV.Zentynal or {}
+	local premium = string.lower(tostring(z.tier or "free")) == "premium"
+	local sec = home.Sections and home.Sections[1]
+	if not sec or not sec.Body then return end
+	-- rename header + clear the default welcome content
+	for _, d in ipairs(sec.Instance:GetDescendants()) do
+		if d:IsA("TextLabel") and d.Text == "Welcome" then d.Text = "Profile" break end
+	end
+	for _, c in ipairs(sec.Body:GetChildren()) do
+		if c:IsA("GuiObject") then c:Destroy() end
+	end
+
+	-- header row: avatar + names + badges
+	local top = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 64), LayoutOrder = 1 }, sec.Body)
+	local ring = mk("Frame", { BorderSizePixel = 0, Size = UDim2.fromOffset(60, 60), Position = UDim2.fromOffset(0, 2) }, top)
+	corner(ring, 30)
+	paint(ring, { BackgroundColor3 = premium and "warn" or "accent" })
+	local av = mk("ImageLabel", { BorderSizePixel = 0, Size = UDim2.fromOffset(54, 54), Position = UDim2.fromOffset(3, 3), Image = "" }, ring)
+	corner(av, 27)
+	paint(av, { BackgroundColor3 = "panelAlt" })
+	task.spawn(function()
+		local ok, img = pcall(function()
+			return Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+		end)
+		if ok and img then av.Image = img end
+	end)
+	local disp = text(top, { Text = LocalPlayer.DisplayName, Size = 16, Font = Enum.Font.GothamBlack, Pos = UDim2.fromOffset(72, 4), Box = UDim2.new(1, -72, 0, 20), Truncate = true })
+	local user = text(top, { Text = "@" .. Hub.ShownName(), Size = 12, Color = "textDim", Pos = UDim2.fromOffset(72, 24), Box = UDim2.new(1, -72, 0, 16), Truncate = true })
+	nameLabels[user] = "@"
+	local function syncDisp()
+		local masked = Hub.LoadProfile().mask
+		disp.Text = (masked and LocalPlayer.DisplayName == LocalPlayer.Name) and libMask(LocalPlayer.DisplayName) or LocalPlayer.DisplayName
+	end
+	syncDisp()
+	table.insert(maskListeners, syncDisp)
+	local badges = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, -72, 0, 22), Position = UDim2.fromOffset(72, 42) }, top)
+	mk("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center }, badges)
+	pill(badges, "ZENTYNAL", "accent", 1)
+	pill(badges, premium and "PREMIUM" or "FREE", premium and "warn" or "textDim", 2)
+
+	-- stat tiles
+	local grid = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 2 }, sec.Body)
+	mk("UIGridLayout", { CellSize = UDim2.new(0.5, -4, 0, 44), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
+	local tPlan = tile(grid, "Plan", 1)
+	local tKey = tile(grid, "Key time left", 2)
+	local tSess = tile(grid, "Sessions", 3)
+	local tSince = tile(grid, "Member since", 4)
+	tPlan.Text = premium and "Premium" or "Free"
+	paint(tPlan, { TextColor3 = premium and "warn" or "text" })
+	tSess.Text = tostring(p.sessions)
+	local okD, since = pcall(function() return DateTime.fromUnixTimestamp(p.first):FormatLocalTime("ll", "en-us") end)
+	tSince.Text = okD and since or "Today"
+	local function tickKey()
+		local s = Hub.KeyTimeLeft()
+		tKey.Text = s
+		paint(tKey, { TextColor3 = (s == "Expired") and "bad" or "text" })
+	end
+	tickKey()
+	task.spawn(function()
+		while sec.Body.Parent do task.wait(30) pcall(tickKey) end
+	end)
+
+	-- mask button
+	local row = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 32), LayoutOrder = 3 }, sec.Body)
+	local _, bl = button(row, { Text = "", Bg = "panelAlt", Fg = "text", Box = UDim2.fromOffset(150, 30), Radius = 15, Callback = function()
+		Hub.SetMask(not Hub.LoadProfile().mask)
+	end })
+	local function syncBtn(masked) bl.Text = masked and "Show my name" or "Hide my name" end
+	syncBtn(p.mask)
+	table.insert(maskListeners, syncBtn)
+end
+
+-- Sidebar footer name follows the mask setting too
+local function hookFooterName(window)
+	local main = window.Main
+	if not main then return end
+	local masked = libMask(LocalPlayer.Name)
+	for _, d in ipairs(main:GetDescendants()) do
+		if d:IsA("TextLabel") and (d.Text == masked or d.Text == LocalPlayer.Name) then
+			nameLabels[d] = ""
+			d.Text = Hub.ShownName()
+		end
+	end
+end
+
+-- ═══════════════════════════════════════════════════════════════════════
 -- Public entry points
 -- ═══════════════════════════════════════════════════════════════════════
 -- opts: Game (string), Supported (bool, default true), Size (UDim2), ToggleKey, Changelog ({string}), Lib (already-loaded library)
@@ -569,6 +774,9 @@ function Hub.Create(opts)
 		Changelog = opts.Changelog,
 		FreeText = "You're on the free key. Premium skips the key system and unlocks extra features.",
 	})
+	countSession()
+	pcall(Hub.ProfileCard, window, home)
+	pcall(hookFooterName, window)
 	local gamesTab = Hub.GamesTab(window)
 	if not supported then Hub.UnsupportedBanner(window, home, gamesTab) end
 	window:SelectTab(home)
@@ -580,6 +788,16 @@ function Hub.AddSettings(window)
 	window:AddGroup("Settings")
 	local tab = window:AddTab("Settings", "Settings")
 	window:BuildInterface(tab)
+	local pr = tab:Section("Profile", "Right")
+	local syncing = false
+	local tg = pr:Toggle({ Text = "Mask my username", Default = Hub.LoadProfile().mask, Callback = function(v)
+		if syncing then return end
+		Hub.SetMask(v)
+	end })
+	table.insert(maskListeners, function(m)
+		if tg and tg.Set then syncing = true pcall(function() tg:Set(m) end) syncing = false end
+	end)
+	pr:Label("Saved on this device. Hides your Roblox username in the hub for screenshots and streams.")
 	local c = tab:Section("Community", "Right")
 	c:Label("Updates, new games, bug reports and suggestions all happen in the Discord.")
 	c:Button({ Text = "Copy Discord Invite", Callback = function()
