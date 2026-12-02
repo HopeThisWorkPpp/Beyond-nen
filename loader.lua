@@ -5,7 +5,8 @@
 local HttpService = game:GetService("HttpService")
 local ENV = (type(getgenv) == "function" and getgenv()) or _G
 
-local API      = "https://zentynal.app.n8n.cloud/webhook/zentynal"
+local API      = "https://zertyl.app.n8n.cloud/webhook/zentkey"
+local GETKEY   = "https://zentynalhub.com/getkey"
 local LIB_URL  = "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/ZentynalLib.lua"
 local DISCORD  = "https://discord.gg/8nsm67njG"
 
@@ -60,7 +61,7 @@ lib.KeySystem({
 	Subtitle = "Key System",
 	Discord = DISCORD,
 	SaveFile = "Zentynal/key.txt",
-	GetKeyUrl = API .. "/getkey?hwid=" .. urlEncode(HWID),
+	GetKeyUrl = GETKEY .. "?hwid=" .. urlEncode(HWID),
 	Validate = checkKey,
 })
 
