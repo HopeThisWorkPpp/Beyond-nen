@@ -5,7 +5,7 @@
 local HttpService = game:GetService("HttpService")
 local ENV = (type(getgenv) == "function" and getgenv()) or _G
 
-local API      = "https://sawend.app.n8n.cloud/webhook/zentkey"
+local API      = "https://key.robloxscriptvault.org"
 local GETKEY   = "https://key.robloxscriptvault.org/getkey"
 local LIB_URL  = "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/ZentynalLib.lua"
 local DISCORD  = "https://discord.gg/8nsm67njG"
