@@ -1,0 +1,72 @@
+-- Zentynal Hub loader
+-- Usage: loadstring(game:HttpGet("https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/loader.lua"))()
+-- Flow: key screen -> server checks key + device + game -> server returns the game script -> run it.
+
+local HttpService = game:GetService("HttpService")
+local ENV = (type(getgenv) == "function" and getgenv()) or _G
+
+local API      = "https://zentynal.app.n8n.cloud/webhook/zentynal"
+local LIB_URL  = "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/ZentynalLib.lua"
+local DISCORD  = "https://discord.gg/8nsm67njG"
+
+local function isFn(x) return type(x) == "function" end
+
+local function httpGet(url)
+	local ok, body = pcall(function() return game:HttpGet(url, true) end)
+	if ok and type(body) == "string" then return body end
+	local req = (isFn(request) and request) or (isFn(http_request) and http_request) or (syn and isFn(syn.request) and syn.request)
+	if req then
+		local ok2, res = pcall(req, { Url = url, Method = "GET" })
+		if ok2 and res and res.Body then return res.Body end
+	end
+	return nil
+end
+
+local function urlEncode(s)
+	return HttpService:UrlEncode(tostring(s or ""))
+end
+
+-- Device id: stable per executor install
+local function getHwid()
+	if isFn(gethwid) then local ok, v = pcall(gethwid) if ok and v and v ~= "" then return tostring(v) end end
+	local ok, v = pcall(function() return game:GetService("RbxAnalyticsService"):GetClientId() end)
+	if ok and v and v ~= "" then return tostring(v) end
+	return tostring(game:GetService("Players").LocalPlayer.UserId)
+end
+
+local HWID = getHwid()
+
+local libSrc = httpGet(LIB_URL)
+if not libSrc then error("[Zentynal] Could not download the UI library") end
+local lib = loadstring(libSrc, "@ZentynalLib")()
+
+local gameScript, info
+
+local function checkKey(key)
+	local url = API .. "/check?key=" .. urlEncode(key) .. "&hwid=" .. urlEncode(HWID) .. "&place_id=" .. urlEncode(game.PlaceId)
+	local body = httpGet(url)
+	if not body then return false, "Could not reach the key server. Try again." end
+	local ok, data = pcall(function() return HttpService:JSONDecode(body) end)
+	if not ok or type(data) ~= "table" then return false, "Key server sent a bad reply." end
+	if data.ok and type(data.script) == "string" and #data.script > 0 then
+		gameScript, info = data.script, data
+		return true, "Key valid (" .. tostring(data.tier or "free") .. "). Loading " .. tostring(data.game or "script") .. "..."
+	end
+	return false, tostring(data.reason or "Invalid key.")
+end
+
+lib.KeySystem({
+	Title = "Zentynal Hub",
+	Subtitle = "Key System",
+	Discord = DISCORD,
+	SaveFile = "Zentynal/key.txt",
+	GetKeyUrl = API .. "/getkey?hwid=" .. urlEncode(HWID),
+	Validate = checkKey,
+})
+
+if not gameScript then return end
+ENV.Zentynal = { tier = info and info.tier or "free", expires_at = info and info.expires_at, hwid = HWID, discord = DISCORD }
+lib.DestroyAll()
+local fn, err = loadstring(gameScript, "@Zentynal-" .. tostring(info and info.game or "game"))
+if not fn then error("[Zentynal] Game script failed to compile: " .. tostring(err)) end
+fn()
