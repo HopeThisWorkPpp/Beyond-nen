@@ -7,7 +7,7 @@ local ENV = (type(getgenv) == "function" and getgenv()) or _G
 
 local API      = "https://key.robloxscriptvault.org"
 local GETKEY   = "https://key.robloxscriptvault.org/getkey"
-local LIB_URL  = "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/ZentynalLib.lua"
+local HUB_URL  = "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/ZentynalHub.lua"
 local DISCORD  = "https://discord.gg/8nsm67njG"
 
 local function isFn(x) return type(x) == "function" end
@@ -37,9 +37,12 @@ end
 
 local HWID = getHwid()
 
-local libSrc = httpGet(LIB_URL)
-if not libSrc then error("[Zentynal] Could not download the UI library") end
-local lib = loadstring(libSrc, "@ZentynalLib")()
+local hubSrc = httpGet(HUB_URL .. "?t=" .. tostring(math.floor(os.time() / 60))) or httpGet(HUB_URL)
+if not hubSrc then error("[Zentynal] Could not download the hub") end
+local hubFn, hubErr = loadstring(hubSrc, "@ZentynalHub")
+if not hubFn then error("[Zentynal] Hub failed to compile: " .. tostring(hubErr)) end
+local Hub = hubFn()
+local lib = Hub.LoadLib()
 
 local gameScript, info
 local accepted = false
@@ -56,7 +59,7 @@ local function checkKey(key)
 			gameScript = data.script
 			return true, "Key valid (" .. tostring(data.tier or "free") .. "). Loading " .. tostring(data.game or "script") .. "..."
 		end
-		return true, "Key valid (" .. tostring(data.tier or "free") .. "). This game is not supported yet."
+		return true, "Key valid (" .. tostring(data.tier or "free") .. "). This game isn't supported yet."
 	end
 	return false, tostring(data.reason or "Invalid key.")
 end
@@ -75,28 +78,8 @@ local tier = info and info.tier or "free"
 ENV.Zentynal = { tier = tier, expires_at = info and info.expires_at, hwid = HWID, discord = DISCORD, supported = gameScript ~= nil }
 
 if not gameScript then
-	-- Unsupported game. A saved key skips the key screen, so without this nothing would appear.
-	-- Open the hub window so the player knows the key worked and the game just isn't supported yet.
-	local window = lib.CreateWindow({
-		Title = "Zentynal Hub",
-		Subtitle = "Game not supported",
-		Discord = DISCORD,
-		Plan = (string.lower(tostring(tier)) == "premium") and "Premium" or "Free",
-	})
-	window:BuildHome({ Discord = DISCORD })
-
-	local gamesTab = window:AddTab("Games", "Games")
-	local s = gamesTab:Section("This game")
-	s:Label("This game isn't supported yet.")
-	s:Label("Place ID: " .. tostring(game.PlaceId))
-	s:Label("Your key is saved. Supported games load right away.")
-	s:Button({ Text = "Copy Place ID (to suggest this game)", Callback = function()
-		if isFn(setclipboard) then pcall(setclipboard, tostring(game.PlaceId)) end
-		window:Notify({ Title = "Copied", Content = "Place ID copied. Post it in the Discord suggestions channel.", Duration = 5 })
-	end })
-
-	window:BuildInterface(window:AddTab("Settings", "Settings"))
-	window:Notify({ Title = "Zentynal Hub", Content = "Key accepted. This game isn't supported yet.", Duration = 6 })
+	-- Unsupported game: the key is accepted and saved. Show the hub with a "not supported yet" card.
+	Hub.Unsupported({ Lib = lib })
 	return
 end
 
