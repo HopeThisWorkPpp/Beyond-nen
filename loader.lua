@@ -1,6 +1,6 @@
 -- Zentynal Hub loader
 -- Usage: loadstring(game:HttpGet("https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/loader.lua"))()
--- Flow: key screen -> server checks key + device + game -> server returns the game script -> run it.
+-- Flow: key screen -> server checks key + device -> server returns the game script if the game is supported -> run it.
 
 local HttpService = game:GetService("HttpService")
 local ENV = (type(getgenv) == "function" and getgenv()) or _G
@@ -42,6 +42,7 @@ if not libSrc then error("[Zentynal] Could not download the UI library") end
 local lib = loadstring(libSrc, "@ZentynalLib")()
 
 local gameScript, info
+local accepted = false
 
 local function checkKey(key)
 	local url = API .. "/check?key=" .. urlEncode(key) .. "&hwid=" .. urlEncode(HWID) .. "&place_id=" .. urlEncode(game.PlaceId)
@@ -49,9 +50,13 @@ local function checkKey(key)
 	if not body then return false, "Could not reach the key server. Try again." end
 	local ok, data = pcall(function() return HttpService:JSONDecode(body) end)
 	if not ok or type(data) ~= "table" then return false, "Key server sent a bad reply." end
-	if data.ok and type(data.script) == "string" and #data.script > 0 then
-		gameScript, info = data.script, data
-		return true, "Key valid (" .. tostring(data.tier or "free") .. "). Loading " .. tostring(data.game or "script") .. "..."
+	if data.ok then
+		accepted, info = true, data
+		if type(data.script) == "string" and #data.script > 0 then
+			gameScript = data.script
+			return true, "Key valid (" .. tostring(data.tier or "free") .. "). Loading " .. tostring(data.game or "script") .. "..."
+		end
+		return true, "Key valid (" .. tostring(data.tier or "free") .. "). This game is not supported yet."
 	end
 	return false, tostring(data.reason or "Invalid key.")
 end
@@ -65,8 +70,9 @@ lib.KeySystem({
 	Validate = checkKey,
 })
 
-if not gameScript then return end
-ENV.Zentynal = { tier = info and info.tier or "free", expires_at = info and info.expires_at, hwid = HWID, discord = DISCORD }
+if not accepted then return end
+ENV.Zentynal = { tier = info and info.tier or "free", expires_at = info and info.expires_at, hwid = HWID, discord = DISCORD, supported = gameScript ~= nil }
+if not gameScript then return end -- key accepted and saved; unsupported game, hub UI stays open
 lib.DestroyAll()
 local fn, err = loadstring(gameScript, "@Zentynal-" .. tostring(info and info.game or "game"))
 if not fn then error("[Zentynal] Game script failed to compile: " .. tostring(err)) end
