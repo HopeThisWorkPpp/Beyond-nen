@@ -6,6 +6,7 @@ local RS = game:GetService("ReplicatedStorage")
 local VirtualUser = game:GetService("VirtualUser")
 local HttpService = game:GetService("HttpService")
 local CollectionService = game:GetService("CollectionService")
+local RunService = game:GetService("RunService")
 local lp = Players.LocalPlayer
 
 local ENV = (type(getgenv) == "function" and getgenv()) or _G
@@ -25,15 +26,6 @@ end
 local dead = false
 local connections = {}
 local function bind(c) connections[#connections+1] = c return c end
-
-local firePP = fireproximityprompt
-if not isFn(firePP) then
-	firePP = function(p)
-		if p and p:IsA("ProximityPrompt") then
-			p:InputHoldBegin(); task.wait((p.HoldDuration or 0) + 0.05); p:InputHoldEnd()
-		end
-	end
-end
 
 -- ───────────── Hub shell ─────────────
 local HUB_URL = "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/ZentynalHub.lua"
@@ -73,7 +65,7 @@ local Herd, ScopeReach, AnimalIndex, GunShop, Farm, Quests, Eggs, AfkStation =
 
 local ClientFolder = lp:FindFirstChild("PlayerScripts") and lp.PlayerScripts:FindFirstChild("Client")
 local function cmod(n) return ClientFolder and tryRequire(ClientFolder:FindFirstChild(n)) end
-local Inventory, ShotCutscene = cmod("Inventory"), cmod("ShotCutscene")
+local Inventory, ShotCutscene, Scope = cmod("Inventory"), cmod("ShotCutscene"), cmod("Scope")
 
 local function remote(n) return Remotes and Remotes:FindFirstChild(n) end
 local function fire(n, ...)
@@ -96,25 +88,42 @@ local S = {
 	quest = false, indexClaim = false, reroll = false, offline = false,
 	gun = false, trainUp = false, farmUp = false,
 	sell = false, sellLimit = 1000, autoEquip = false, chest = false,
+	fastSnipe = true,
 }
 
--- Skip scope intro + cinematic
+-- Skip scope intro + cinematic (Bypasses the game's own module)
 local origPlay, origIntro
 local function patchCinema(on)
-	if not ShotCutscene then return end
 	if on then
-		if isFn(ShotCutscene.play) and not origPlay then origPlay = ShotCutscene.play; ShotCutscene.play = function() end end
-		if isFn(ShotCutscene.intro) and not origIntro then origIntro = ShotCutscene.intro; ShotCutscene.intro = function() end end
+		-- Patch ShotCutscene if available
+		if ShotCutscene then
+			if isFn(ShotCutscene.play) and not origPlay then origPlay = ShotCutscene.play; ShotCutscene.play = function() end end
+			if isFn(ShotCutscene.intro) and not origIntro then origIntro = ShotCutscene.intro; ShotCutscene.intro = function() end end
+		end
+		-- Patch Scope to instantly snap
+		if Scope then
+			if isFn(Scope.enter) and not Scope._origEnter then
+				Scope._origEnter = Scope.enter
+				Scope.enter = function(...)
+					local args = {...}
+					if type(args[1]) == "table" then args[1].introDelay = 0 end
+					return Scope._origEnter(table.unpack(args))
+				end
+			end
+		end
 	else
-		if origPlay then ShotCutscene.play = origPlay; origPlay = nil end
-		if origIntro then ShotCutscene.intro = origIntro; origIntro = nil end
+		if ShotCutscene then
+			if origPlay then ShotCutscene.play = origPlay; origPlay = nil end
+			if origIntro then ShotCutscene.intro = origIntro; origIntro = nil end
+		end
+		if Scope and Scope._origEnter then Scope.enter = Scope._origEnter; Scope._origEnter = nil end
 	end
 end
 
 -- ───────────── Helpers ─────────────
 local function money() return lp:GetAttribute("Money") or 0 end
 local function onScopeLine() return lp:GetAttribute("OnScopeLine") == true end
-local function isTraining() return lp:GetAttribute("AfkTargetLevel") ~= nil and lp:GetAttribute("AfkTraining") == true end
+local function isTraining() return lp:GetAttribute("AfkTraining") == true end
 
 local function findScopeZone()
 	local best, bd
@@ -140,6 +149,20 @@ local function goToScope()
 	if z and r then
 		r.CFrame = z.CFrame * CFrame.new(0, z.Size.Y / 2 + 3, 0)
 		return true
+	end
+	return false
+end
+
+local function goToShop()
+	-- Finds the Gun Shop part and teleports to it
+	for _, d in ipairs(workspace:GetDescendants()) do
+		if d:IsA("BasePart") and d.Name:lower():find("shop") then
+			local r = hrp()
+			if r then
+				r.CFrame = d.CFrame * CFrame.new(0, 3, 0)
+				return true
+			end
+		end
 	end
 	return false
 end
@@ -175,13 +198,12 @@ end
 
 local lastShot = 0
 local function shootOnce()
-	local cd = (Herd and Herd.ShotCooldown or 0.5) + 0.06
+	local cd = S.fastSnipe and 0.05 or (Herd and Herd.ShotCooldown or 0.5) + 0.06
 	if os.clock() - lastShot < cd then return end
 	
-	-- Ensure we are actually on the scope line
 	if not onScopeLine() then
 		goToScope()
-		task.wait(0.2)
+		task.wait(0.1)
 		if not onScopeLine() then return end
 	end
 
@@ -213,12 +235,28 @@ end
 -- ───────────── Training ─────────────
 local function startTraining()
 	if isTraining() then return end
-	-- Use the game's own AfkStation module to trigger training
+	-- Find the Afk Zone part and teleport
+	for _, d in ipairs(workspace:GetDescendants()) do
+		if d:IsA("BasePart") and (d.Name:lower():find("afk") or d.Name:lower():find("train")) then
+			local r = hrp()
+			if r then
+				r.CFrame = d.CFrame * CFrame.new(0, 3, 0)
+				task.wait(0.2)
+				break
+			end
+		end
+	end
+	-- Trigger training state via module
 	if AfkStation and isFn(AfkStation.after) then
 		pcall(AfkStation.after, lp, true)
 	end
 end
-local function stopTraining() if isTraining() then fire("AfkLeave") end end
+
+local function stopTraining()
+	if isTraining() then
+		fire("AfkLeave")
+	end
+end
 
 -- ───────────── Main Loops ─────────────
 local mode = "snipe"
@@ -226,14 +264,14 @@ local modeSince = os.clock()
 
 task.spawn(function()
 	while not dead do
-		task.wait(0.15)
+		local dt = RunService.Heartbeat:Wait()
 		pcall(function()
 			if S.cycle then
 				local limit = (mode == "train") and S.trainTime or S.snipeTime
 				if os.clock() - modeSince >= limit then
 					mode = (mode == "train") and "snipe" or "train"
 					modeSince = os.clock()
-					if mode == "train" then startTraining() else stopTraining(); task.wait(0.5); goToScope() end
+					if mode == "train" then startTraining() else stopTraining(); task.wait(0.3); goToScope() end
 				end
 			end
 			local sniping = (S.farm or S.indexCollect) and (not S.cycle or mode == "snipe") and not isTraining()
@@ -258,10 +296,15 @@ task.spawn(function()
 	end
 end)
 
+-- Faster X2 Taps
 task.spawn(function()
 	while not dead do
-		task.wait(0.5)
-		if S.taps and isTraining() then fire("AfkBoost") end
+		if S.taps and isTraining() then
+			fire("AfkBoost")
+			task.wait(0.1) -- Sped up to 10 times per second
+		else
+			task.wait(0.5)
+		end
 	end
 end)
 
@@ -309,15 +352,22 @@ end)
 tick(10, "offline", function() fire("OfflineEarnings", "claim") end)
 tick(6, "chest", function() fire("FreeChestClaim") end)
 
+-- Fixed Auto Buy: Only buy if we have money and teleport to shop
 tick(3, "gun", function()
 	if not (GunShop and type(GunShop.Guns) == "table") then return end
+	local currentMoney = money()
 	local best = lp:GetAttribute("GunId") or 0
-	local nextId
+	local nextId, nextPrice
 	for _, g in ipairs(GunShop.Guns) do
-		local id = g[1]
-		if type(id) == "number" and id > best and (not nextId or id < nextId) then nextId = id end
+		local id, price = g[1], g[2]
+		if type(id) == "number" and id > best and (not nextId or id < nextId) then
+			nextId = id
+			nextPrice = price
+		end
 	end
-	if nextId then
+	if nextId and currentMoney >= nextPrice then
+		goToShop()
+		task.wait(0.2) -- Wait for teleport to register
 		fire("GunShopBuy", nextId)
 		task.wait(0.5)
 		fire("GunShopEquip", nextId)
@@ -368,10 +418,11 @@ local tSet = Hub.AddSettings(window)
 
 local sFarm = tSnipe:Section("Auto Snipe")
 sFarm:Toggle({Text="Farm best rarity (non-stop)", Default=false, Callback=function(v) S.farm=v end})
+sFarm:Toggle({Text="Fast Snipe (no cooldown delay)", Default=true, Callback=function(v) S.fastSnipe=v end})
 sFarm:Toggle({Text="Collect missing index animals (lowest map first)", Default=false, Callback=function(v) S.indexCollect=v end})
 sFarm:Toggle({Text="Silent snipe (hide shots from others)", Default=true, Callback=function(v) S.silent=v end})
 sFarm:Toggle({Text="Skip scope intro & cinema", Default=true, Callback=function(v) S.skipCinema=v; patchCinema(v) end})
-sFarm:Slider({Text="Only this stage (0 = all reached)", Min=0, Max=20, Default=0, Format="%d", Callback=function(v) S.stageOnly=v end})
+sFarm:Slider({Text="Only this stage (0 = current)", Min=0, Max=20, Default=0, Format="%d", Callback=function(v) S.stageOnly=v end})
 sFarm:Button({Text="Teleport to scope line", Callback=function() if not goToScope() then notify("Scope zone not found") end end})
 
 local sCycle = tSnipe:Section("Training + Snipe Cycle")
@@ -383,7 +434,7 @@ sCycle:Slider({Text="Sniping seconds", Min=30, Max=900, Default=120, Format="%d"
 
 local sT = tTrain:Section("Training")
 sT:Toggle({Text="Auto train", Default=false, Callback=function(v) S.training=v end})
-sT:Toggle({Text="Auto tap x2 popup", Default=false, Callback=function(v) S.taps=v end})
+sT:Toggle({Text="Fast Auto tap x2", Default=false, Callback=function(v) S.taps=v end})
 sT:Toggle({Text="Auto upgrade training target", Default=false, Callback=function(v) S.trainUp=v end})
 sT:Button({Text="Leave training", Callback=stopTraining})
 
@@ -395,7 +446,7 @@ sQ:Toggle({Text="Auto claim offline earnings", Default=false, Callback=function(
 sQ:Toggle({Text="Auto claim free chest", Default=false, Callback=function(v) S.chest=v end})
 
 local sU = tAuto:Section("Upgrades")
-sU:Toggle({Text="Auto buy next gun", Default=false, Callback=function(v) S.gun=v end})
+sU:Toggle({Text="Auto buy next gun (with shop tp)", Default=false, Callback=function(v) S.gun=v end})
 sU:Toggle({Text="Auto upgrade farm (more slots)", Default=false, Callback=function(v) S.farmUp=v end})
 
 local sSell = tAuto:Section("Animals")
