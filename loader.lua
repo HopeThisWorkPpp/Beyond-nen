@@ -31,8 +31,8 @@ local function httpGet(url)
 	return nil
 end
 
--- NEW: JSON POST helper, used for the two premium calls so key/hwid don't
--- ride in a URL (and don't end up in server logs as plain query params).
+-- JSON POST helper, used for the two premium calls so key/hwid don't ride in
+-- a URL (and don't end up in server logs as plain query params).
 local function httpPostJson(url, bodyTable)
 	local payload = HttpService:JSONEncode(bodyTable)
 	local req = (isFn(request) and request) or (isFn(http_request) and http_request) or (syn and isFn(syn.request) and syn.request)
@@ -46,8 +46,7 @@ local function httpPostJson(url, bodyTable)
 		if ok and res and res.Body then return res.Body, (res.StatusCode or 200) end
 		return nil
 	end
-	-- Fallback for executors without request/http_request/syn.request:
-	-- HttpService:PostAsync works on stock Roblox but many executors restrict it.
+	-- Fallback for executors without request/http_request/syn.request
 	local ok2, body2 = pcall(function()
 		return HttpService:PostAsync(url, payload, Enum.HttpContentType.ApplicationJson)
 	end)
@@ -64,9 +63,7 @@ local function getHwid()
 	if isFn(gethwid) then local ok, v = pcall(gethwid) if ok and v and v ~= "" then return tostring(v) end end
 	local ok, v = pcall(function() return game:GetService("RbxAnalyticsService"):GetClientId() end)
 	if ok and v and v ~= "" then return tostring(v) end
-	-- CHANGED: no more UserId fallback — it's trivially spoofable and means
-	-- key-sharing only requires telling someone your Roblox UserId. If we
-	-- can't get a real device id, refuse rather than pretend we have one.
+	-- no UserId fallback — trivially spoofable
 	return nil
 end
 
@@ -82,6 +79,8 @@ local lib = Hub.LoadLib()
 local gameScript, info
 local accepted = false
 local premiumLocked = false
+local premiumTransient = false
+local premiumMsg
 
 -- games.json entry for the current place (script path + premium flag)
 local gameEntry
@@ -95,39 +94,56 @@ do
 	end
 end
 
--- Premium keys skip the free key server entirely.
--- CHANGED: POST instead of GET, and on success exchange the session_token
--- for the actual script via get-premium-script instead of pulling it
--- straight from the public repo.
-local function checkPremium(key)
-	if not HWID then return nil end
+-- Codes the free key server cannot answer for us. A premium key that hits one
+-- of these must stop here instead of falling through to a generic "Invalid key".
+local TERMINAL = {
+	hwid_mismatch = "This key is locked to a different device.",
+	expired       = "This premium key has expired.",
+	rate_limited  = "Too many attempts. Try again in a minute.",
+}
 
-	local body = httpPostJson(PREMIUM_API, { key = key, hwid = HWID, place_id = tostring(game.PlaceId) })
-	if not body then return nil end
+-- Premium keys skip the free key server entirely.
+-- Returns: true, msg  |  false, errorCode  |  nil, errorCode (transient)
+local function checkPremium(key)
+	if not HWID then return nil, "no_hwid" end
+
+	local body, status = httpPostJson(PREMIUM_API, { key = key, hwid = HWID, place_id = tostring(game.PlaceId) })
+	if not body then return nil, "unreachable" end
 	local ok, data = pcall(function() return HttpService:JSONDecode(body) end)
-	if not ok or type(data) ~= "table" then return nil end
-	if not data.valid then return false end
+	if not ok or type(data) ~= "table" then return nil, "bad_reply" end
+
+	if not data.valid then
+		return false, tostring(data.error or "invalid_key")
+	end
 
 	accepted = true
 	info = { ok = true, tier = "premium", expires_at = data.expires_at, game = gameEntry and gameEntry.name }
 
 	if data.session_token then
-		local scriptBody, status = httpPostJson(PREMIUM_SCRIPT_API, { session_token = data.session_token })
-		if scriptBody and status == 200 then
+		local scriptBody, scriptStatus = httpPostJson(PREMIUM_SCRIPT_API, { session_token = data.session_token })
+		if scriptBody and scriptStatus == 200 then
 			gameScript = scriptBody
+		else
+			local code = type(scriptBody) == "string" and scriptBody:match('"error"%s*:%s*"([%w_]+)"') or nil
+			premiumLocked = true
+			if code == "unsupported_game" then
+				premiumMsg = nil
+			else
+				premiumTransient = true
+				premiumMsg = "Couldn't load the script (" .. tostring(code or ("http_" .. tostring(scriptStatus))) .. "). Re-run the loader to retry."
+			end
 		end
-		-- A non-200 here (e.g. {"error":"unsupported_game"}) just means no
-		-- script was returned; gameScript stays nil and we fall through to
-		-- the "accepted but unsupported" message below, same as before.
 	end
 
 	if gameScript then return true, "Premium key valid. Loading " .. tostring(info.game or "script") .. "..." end
-	return true, "Premium key valid. This game isn't supported yet."
+	return true, premiumMsg or "Premium key valid. This game isn't supported yet."
 end
 
 local function checkKey(key)
 	local pOk, pMsg = checkPremium(key)
 	if pOk then return true, pMsg end
+	if pMsg and TERMINAL[pMsg] then return false, TERMINAL[pMsg] end
+
 	if not HWID then return false, "Could not get a device id for this executor." end
 	local url = API .. "/check?key=" .. urlEncode(key) .. "&hwid=" .. urlEncode(HWID) .. "&place_id=" .. urlEncode(game.PlaceId)
 	local body = httpGet(url)
@@ -165,7 +181,11 @@ ENV.Zentynal = { tier = tier, expires_at = info and info.expires_at, hwid = HWID
 
 if premiumLocked then
 	local window = Hub.Unsupported({ Lib = lib })
-	window:Notify({ Title = "Premium required", Content = "This game needs a premium key. Buy one in the Discord (buy-premium).", Duration = 8 })
+	if premiumTransient then
+		window:Notify({ Title = "Load failed", Content = premiumMsg or "Couldn't load the script. Re-run the loader to retry.", Duration = 10 })
+	else
+		window:Notify({ Title = "Premium required", Content = "This game needs a premium key. Buy one in the Discord (buy-premium).", Duration = 8 })
+	end
 	return
 end
 
