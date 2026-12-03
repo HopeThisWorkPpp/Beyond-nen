@@ -1,6 +1,4 @@
 -- filename: games/SnipeForAnimals.lua
--- Snipe for Animals Hub — uses the shared Zentynal Hub shell (ZentynalHub.lua)
--- Place ID: 134649509355224
 
 do
 local Players = game:GetService("Players")
@@ -70,8 +68,8 @@ local Shared = RS:WaitForChild("Shared", 15)
 local Remotes = RS:WaitForChild("Remotes", 15)
 local function mod(n) return Shared and tryRequire(Shared:FindFirstChild(n)) end
 
-local Herd, ScopeReach, AnimalIndex, GunShop, Farm, Quests, Eggs =
-	mod("Herd"), mod("ScopeReach"), mod("AnimalIndex"), mod("GunShop"), mod("Farm"), mod("Quests"), mod("Eggs")
+local Herd, ScopeReach, AnimalIndex, GunShop, Farm, Quests, Eggs, AfkStation =
+	mod("Herd"), mod("ScopeReach"), mod("AnimalIndex"), mod("GunShop"), mod("Farm"), mod("Quests"), mod("Eggs"), mod("AfkStation")
 
 local ClientFolder = lp:FindFirstChild("PlayerScripts") and lp.PlayerScripts:FindFirstChild("Client")
 local function cmod(n) return ClientFolder and tryRequire(ClientFolder:FindFirstChild(n)) end
@@ -116,7 +114,7 @@ end
 -- ───────────── Helpers ─────────────
 local function money() return lp:GetAttribute("Money") or 0 end
 local function onScopeLine() return lp:GetAttribute("OnScopeLine") == true end
-local function isTraining() return lp:GetAttribute("AfkTraining") == true end
+local function isTraining() return lp:GetAttribute("AfkTargetLevel") ~= nil and lp:GetAttribute("AfkTraining") == true end
 
 local function findScopeZone()
 	local best, bd
@@ -149,11 +147,11 @@ end
 -- Herd entries come from HerdList remote
 local herdEntries = {}
 local function refreshHerd()
-	local ok, list = invoke("HerdList")
-	if not ok or type(list) ~= "table" then return end
-	-- If the invoke requires a stage, we need to fetch per stage.
-	-- Assuming it returns all active herds, or we can loop stages.
-	herdEntries = list
+	local stage = S.stageOnly > 0 and S.stageOnly or (lp:GetAttribute("ReachStage") or 1)
+	local ok, list = invoke("HerdList", stage)
+	if ok and type(list) == "table" then
+		herdEntries = list
+	end
 end
 
 local function entryPos(e)
@@ -183,7 +181,7 @@ local function shootOnce()
 	-- Ensure we are actually on the scope line
 	if not onScopeLine() then
 		goToScope()
-		task.wait(0.2) -- wait for server to register
+		task.wait(0.2)
 		if not onScopeLine() then return end
 	end
 
@@ -213,24 +211,11 @@ local function shootOnce()
 end
 
 -- ───────────── Training ─────────────
-local function findAfkPrompt()
-	for _, d in ipairs(workspace:GetDescendants()) do
-		if d:IsA("ProximityPrompt") then
-			local p = d.Parent
-			local chain = d.Name .. " " .. (p and p.Name or "") .. " " .. (p and p.Parent and p.Parent.Name or "")
-			if chain:lower():find("afk") or chain:lower():find("train") then return d, p end
-		end
-	end
-end
 local function startTraining()
 	if isTraining() then return end
-	local pp, part = findAfkPrompt()
-	local r = hrp()
-	if pp and r then
-		local target = part and part:IsA("BasePart") and part or (part and part:FindFirstChildWhichIsA("BasePart", true))
-		if target then r.CFrame = target.CFrame * CFrame.new(0, 3, 0) end
-		task.wait(0.4)
-		pcall(firePP, pp)
+	-- Use the game's own AfkStation module to trigger training
+	if AfkStation and isFn(AfkStation.after) then
+		pcall(AfkStation.after, lp, true)
 	end
 end
 local function stopTraining() if isTraining() then fire("AfkLeave") end end
@@ -259,21 +244,21 @@ task.spawn(function()
 	end
 end)
 
-task.spawn(function() -- keep herd list fresh
+task.spawn(function()
 	while not dead do
 		if S.farm or S.indexCollect then pcall(refreshHerd) end
 		task.wait(1)
 	end
 end)
 
-task.spawn(function() -- plain auto training
+task.spawn(function()
 	while not dead do
 		task.wait(2)
 		if S.training and not S.cycle and not isTraining() then pcall(startTraining) end
 	end
 end)
 
-task.spawn(function() -- x2 popup taps
+task.spawn(function()
 	while not dead do
 		task.wait(0.5)
 		if S.taps and isTraining() then fire("AfkBoost") end
