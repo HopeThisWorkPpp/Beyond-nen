@@ -7,6 +7,12 @@
       "description": "Auto farm, exam, quests, gathering, ESP and more."
     },
     {
+      "name": "Snipe for Animals",
+      "place_id": 134649509355224,
+      "status": "online",
+      "description": "Auto snipe, training cycle, index collect, quests, upgrades and rewards."
+    },
+    {
       "name": "More games soon",
       "tag": "Suggest a game",
       "place_id": null,
