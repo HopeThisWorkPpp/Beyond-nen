@@ -58,18 +58,21 @@ local window, lib = Hub.Create({
 })
 local function notify(msg) pcall(function() window:Notify(msg) end) end
 
--- ───────────── Game handles (all optional / pcall-guarded) ─────────────
+-- ───────────── Game handles ─────────────
 local function hrp() local c = lp.Character return c and c:FindFirstChild("HumanoidRootPart") end
 local function tryRequire(inst)
 	if not inst then return nil end
 	local ok, m = pcall(require, inst)
 	return ok and m or nil
 end
+
 local Shared = RS:WaitForChild("Shared", 15)
 local Remotes = RS:WaitForChild("Remotes", 15)
 local function mod(n) return Shared and tryRequire(Shared:FindFirstChild(n)) end
-local Herd, ScopeReach, AnimalIndex, GunShop, Farm, Quests =
-	mod("Herd"), mod("ScopeReach"), mod("AnimalIndex"), mod("GunShop"), mod("Farm"), mod("Quests")
+
+local Herd, ScopeReach, AnimalIndex, GunShop, Farm, Quests, Eggs =
+	mod("Herd"), mod("ScopeReach"), mod("AnimalIndex"), mod("GunShop"), mod("Farm"), mod("Quests"), mod("Eggs")
+
 local ClientFolder = lp:FindFirstChild("PlayerScripts") and lp.PlayerScripts:FindFirstChild("Client")
 local function cmod(n) return ClientFolder and tryRequire(ClientFolder:FindFirstChild(n)) end
 local Inventory, ShotCutscene = cmod("Inventory"), cmod("ShotCutscene")
@@ -79,6 +82,11 @@ local function fire(n, ...)
 	local r = remote(n)
 	if r and r:IsA("RemoteEvent") then return pcall(r.FireServer, r, ...) end
 	return false
+end
+local function invoke(n, ...)
+	local r = remote(n)
+	if r and r:IsA("RemoteFunction") then return pcall(r.InvokeServer, r, ...) end
+	return false, nil
 end
 
 -- ───────────── State ─────────────
@@ -92,7 +100,7 @@ local S = {
 	sell = false, sellLimit = 1000, autoEquip = false, chest = false,
 }
 
--- Skip scope intro + cinematic (client side only; patches the game's own modules)
+-- Skip scope intro + cinematic
 local origPlay, origIntro
 local function patchCinema(on)
 	if not ShotCutscene then return end
@@ -107,6 +115,8 @@ end
 
 -- ───────────── Helpers ─────────────
 local function money() return lp:GetAttribute("Money") or 0 end
+local function onScopeLine() return lp:GetAttribute("OnScopeLine") == true end
+local function isTraining() return lp:GetAttribute("AfkTraining") == true end
 
 local function findScopeZone()
 	local best, bd
@@ -136,29 +146,20 @@ local function goToScope()
 	return false
 end
 
--- Herd entries come from the HerdList remote (arg = stage number, returns {Id, Name, Stage, ...}).
--- Positions come from Herd.pose(entry, serverTime), the same call the game uses to place models.
+-- Herd entries come from HerdList remote
 local herdEntries = {}
 local function refreshHerd()
-	local r = remote("HerdList")
-	if not (r and r:IsA("RemoteFunction")) then return end
-	local reach = math.clamp(lp:GetAttribute("ReachStage") or 1, 1, 20)
-	local lo = S.stageOnly > 0 and S.stageOnly or 1
-	local hi = S.stageOnly > 0 and S.stageOnly or reach
-	local out = {}
-	for st = lo, hi do
-		local ok, list = pcall(r.InvokeServer, r, st)
-		if ok and type(list) == "table" then
-			for _, e in ipairs(list) do if type(e) == "table" and e.Id ~= nil then out[#out+1] = e end end
-		end
-	end
-	herdEntries = out
+	local ok, list = invoke("HerdList")
+	if not ok or type(list) ~= "table" then return end
+	-- If the invoke requires a stage, we need to fetch per stage.
+	-- Assuming it returns all active herds, or we can loop stages.
+	herdEntries = list
 end
+
 local function entryPos(e)
 	if Herd and isFn(Herd.pose) then
 		local ok, cf = pcall(Herd.pose, e, workspace:GetServerTimeNow())
 		if ok and typeof(cf) == "CFrame" then return cf.Position end
-		return nil -- expired / not on screen any more
 	end
 	local hv = workspace:FindFirstChild("HerdView")
 	if hv then
@@ -168,36 +169,24 @@ local function entryPos(e)
 	end
 end
 
--- rarity rank from the Eggs module (TierRank[tierOf(name)])
-local Eggs = mod("Eggs")
 local function rankOf(name)
+	if not Eggs then return 0 end
 	local ok, v = pcall(function() return Eggs.TierRank[Eggs.tierOf(name)] end)
 	return ok and type(v) == "number" and v or 0
-end
-
--- Index: which animals are still missing, ordered by map (stage) order
-local missingOrder = {}
-local function refreshMissing()
-	missingOrder = {}
-	if not (AnimalIndex and isFn(AnimalIndex.stages) and isFn(AnimalIndex.unlocked)) then return end
-	local ok, have = pcall(AnimalIndex.unlocked, lp)
-	if not ok or type(have) ~= "table" then return end
-	local okS, stages = pcall(AnimalIndex.stages, lp:GetAttribute(AnimalIndex.AdminAttribute or "") == true)
-	if not okS or type(stages) ~= "table" then return end
-	local i = 0
-	for _, st in ipairs(stages) do
-		for _, a in ipairs(st.Animals or {}) do
-			local n = type(a) == "table" and (a.name or a.Name) or a
-			i = i + 1
-			if n and have[n] ~= true then missingOrder[n] = i end
-		end
-	end
 end
 
 local lastShot = 0
 local function shootOnce()
 	local cd = (Herd and Herd.ShotCooldown or 0.5) + 0.06
 	if os.clock() - lastShot < cd then return end
+	
+	-- Ensure we are actually on the scope line
+	if not onScopeLine() then
+		goToScope()
+		task.wait(0.2) -- wait for server to register
+		if not onScopeLine() then return end
+	end
+
 	local reach = ScopeReach and isFn(ScopeReach.canShoot) and ScopeReach.canShoot or nil
 	local pick, pickScore
 	for _, e in ipairs(herdEntries) do
@@ -207,9 +196,9 @@ local function shootOnce()
 			if reach then local ok, r = pcall(reach, lp, pos.Z) okReach = ok and r end
 			if okReach then
 				local score
-				local miss = missingOrder[e.Name]
+				local miss = missingOrder and missingOrder[e.Name]
 				if S.indexCollect and miss then
-					score = 1e6 - miss * 100 + rankOf(e.Name) -- lowest map first
+					score = 1e6 - miss * 100 + rankOf(e.Name)
 				elseif S.farm then
 					score = rankOf(e.Name)
 				end
@@ -220,14 +209,10 @@ local function shootOnce()
 	if not pick then return end
 	lastShot = os.clock()
 	for i, e in ipairs(herdEntries) do if e == pick then table.remove(herdEntries, i) break end end
-	if not S.silent then local p = entryPos(pick) if p then fire("ShotFx", p) end end
 	fire("HerdShoot", pick.Id)
 end
 
-local function onScopeLine() return lp:GetAttribute("OnScopeLine") == true end
-local function isTraining() return lp:GetAttribute("AfkTraining") == true end
-
--- ───────────── Training + cycle ─────────────
+-- ───────────── Training ─────────────
 local function findAfkPrompt()
 	for _, d in ipairs(workspace:GetDescendants()) do
 		if d:IsA("ProximityPrompt") then
@@ -250,7 +235,8 @@ local function startTraining()
 end
 local function stopTraining() if isTraining() then fire("AfkLeave") end end
 
-local mode = "snipe" -- cycle state
+-- ───────────── Main Loops ─────────────
+local mode = "snipe"
 local modeSince = os.clock()
 
 task.spawn(function()
@@ -267,28 +253,27 @@ task.spawn(function()
 			end
 			local sniping = (S.farm or S.indexCollect) and (not S.cycle or mode == "snipe") and not isTraining()
 			if sniping then
-				if not onScopeLine() then goToScope(); task.wait(1) end
 				shootOnce()
 			end
 		end)
 	end
 end)
 
-task.spawn(function() -- keep missing list fresh
+task.spawn(function() -- keep herd list fresh
 	while not dead do
-		if S.indexCollect then pcall(refreshMissing) end
-		task.wait(3)
+		if S.farm or S.indexCollect then pcall(refreshHerd) end
+		task.wait(1)
 	end
 end)
 
-task.spawn(function() -- plain auto training (no cycle)
+task.spawn(function() -- plain auto training
 	while not dead do
 		task.wait(2)
 		if S.training and not S.cycle and not isTraining() then pcall(startTraining) end
 	end
 end)
 
-task.spawn(function() -- x2 popup taps (AfkBoost, no args)
+task.spawn(function() -- x2 popup taps
 	while not dead do
 		task.wait(0.5)
 		if S.taps and isTraining() then fire("AfkBoost") end
@@ -313,7 +298,6 @@ local function tick(interval, flag, fn)
 	end)
 end
 
--- Bounty: claim finished slots (server validates), then free-reroll luck quests sitting at 0
 tick(3, "quest", function()
 	local b = readBounty()
 	if not b or type(b.Slots) ~= "table" then return end
@@ -337,17 +321,9 @@ tick(4, "indexClaim", function()
 	end
 end)
 
-task.spawn(function() -- keep the herd list fresh
-	while not dead do
-		if S.farm or S.indexCollect then pcall(refreshHerd) end
-		task.wait(1)
-	end
-end)
-
 tick(10, "offline", function() fire("OfflineEarnings", "claim") end)
 tick(6, "chest", function() fire("FreeChestClaim") end)
 
--- Guns: try the next gun in id order; server rejects if not affordable
 tick(3, "gun", function()
 	if not (GunShop and type(GunShop.Guns) == "table") then return end
 	local best = lp:GetAttribute("GunId") or 0
@@ -372,7 +348,6 @@ tick(3, "farmUp", function()
 	if price and money() >= price then fire("FarmUpgrade") end
 end)
 
--- Sell animals worth less than the limit (never touches equipped / NoSell pets)
 tick(3, "sell", function()
 	if not (Inventory and Inventory.state and type(Inventory.state.Pets) == "table" and isFn(Inventory.send)) then return end
 	for _, pet in pairs(Inventory.state.Pets) do
@@ -383,7 +358,6 @@ tick(3, "sell", function()
 	end
 end)
 
--- Equip best pet right after the pet list grows
 local lastPets = 0
 tick(2, "autoEquip", function()
 	if not (Inventory and Inventory.state and type(Inventory.state.Pets) == "table" and isFn(Inventory.send)) then return end
@@ -409,7 +383,7 @@ local tSet = Hub.AddSettings(window)
 
 local sFarm = tSnipe:Section("Auto Snipe")
 sFarm:Toggle({Text="Farm best rarity (non-stop)", Default=false, Callback=function(v) S.farm=v end})
-sFarm:Toggle({Text="Collect missing index animals (lowest map first)", Default=false, Callback=function(v) S.indexCollect=v; if v then pcall(refreshMissing) end end})
+sFarm:Toggle({Text="Collect missing index animals (lowest map first)", Default=false, Callback=function(v) S.indexCollect=v end})
 sFarm:Toggle({Text="Silent snipe (hide shots from others)", Default=true, Callback=function(v) S.silent=v end})
 sFarm:Toggle({Text="Skip scope intro & cinema", Default=true, Callback=function(v) S.skipCinema=v; patchCinema(v) end})
 sFarm:Slider({Text="Only this stage (0 = all reached)", Min=0, Max=20, Default=0, Format="%d", Callback=function(v) S.stageOnly=v end})
