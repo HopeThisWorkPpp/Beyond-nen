@@ -3,12 +3,16 @@
     {
       "name": "Beyond Nen",
       "place_id": 6016716328,
+      "script": "games/BeyondNen.lua",
+      "premium": false,
       "status": "online",
       "description": "Auto farm, exam, quests, gathering, ESP and more."
     },
     {
       "name": "Snipe for Animals",
       "place_id": 134649509355224,
+      "script": "games/SnipeForAnimals.lua",
+      "premium": false,
       "status": "online",
       "description": "Auto snipe, training cycle, index collect, quests, upgrades and rewards."
     },
