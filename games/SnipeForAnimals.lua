@@ -85,7 +85,7 @@ end
 local S = {
 	farm = false, silent = true, skipCinema = true,
 	indexCollect = false,
-	cycle = false, trainTime = 120, snipeTime = 120,
+	stageOnly = 0, cycle = false, trainTime = 120, snipeTime = 120,
 	training = false, taps = false,
 	quest = false, indexClaim = false, reroll = false, offline = false,
 	gun = false, trainUp = false, farmUp = false,
@@ -136,25 +136,43 @@ local function goToScope()
 	return false
 end
 
-local function herdModels()
+-- Herd entries come from the HerdList remote (arg = stage number, returns {Id, Name, Stage, ...}).
+-- Positions come from Herd.pose(entry, serverTime), the same call the game uses to place models.
+local herdEntries = {}
+local function refreshHerd()
+	local r = remote("HerdList")
+	if not (r and r:IsA("RemoteFunction")) then return end
+	local reach = math.clamp(lp:GetAttribute("ReachStage") or 1, 1, 20)
+	local lo = S.stageOnly > 0 and S.stageOnly or 1
+	local hi = S.stageOnly > 0 and S.stageOnly or reach
 	local out = {}
-	local hv = workspace:FindFirstChild("HerdView")
-	if not hv then return out end
-	for _, m in ipairs(hv:GetDescendants()) do
-		if m:IsA("Model") and m:GetAttribute("HerdId") ~= nil then out[#out+1] = m end
+	for st = lo, hi do
+		local ok, list = pcall(r.InvokeServer, r, st)
+		if ok and type(list) == "table" then
+			for _, e in ipairs(list) do if type(e) == "table" and e.Id ~= nil then out[#out+1] = e end end
+		end
 	end
-	return out
+	herdEntries = out
+end
+local function entryPos(e)
+	if Herd and isFn(Herd.pose) then
+		local ok, cf = pcall(Herd.pose, e, workspace:GetServerTimeNow())
+		if ok and typeof(cf) == "CFrame" then return cf.Position end
+		return nil -- expired / not on screen any more
+	end
+	local hv = workspace:FindFirstChild("HerdView")
+	if hv then
+		for _, m in ipairs(hv:GetDescendants()) do
+			if m:IsA("Model") and m:GetAttribute("HerdId") == e.Id then return m:GetPivot().Position end
+		end
+	end
 end
 
--- rarity rank: prefer Eggs-module data, fall back to model attributes
+-- rarity rank from the Eggs module (TierRank[tierOf(name)])
 local Eggs = mod("Eggs")
-local function rankOf(m)
-	local ok, v = pcall(function()
-		if Eggs and isFn(Eggs.rank) then return Eggs.rank(m.Name) end
-		if Eggs and isFn(Eggs.info) then local i = Eggs.info(m.Name) return i and (i.Rank or i.Order or i.Tier) end
-	end)
-	if ok and type(v) == "number" then return v end
-	return m:GetAttribute("Rank") or m:GetAttribute("Tier") or m:GetAttribute("Rarity") or 0
+local function rankOf(name)
+	local ok, v = pcall(function() return Eggs.TierRank[Eggs.tierOf(name)] end)
+	return ok and type(v) == "number" and v or 0
 end
 
 -- Index: which animals are still missing, ordered by map (stage) order
@@ -180,30 +198,30 @@ local lastShot = 0
 local function shootOnce()
 	local cd = (Herd and Herd.ShotCooldown or 0.5) + 0.06
 	if os.clock() - lastShot < cd then return end
-	local models = herdModels()
-	if #models == 0 then return end
 	local reach = ScopeReach and isFn(ScopeReach.canShoot) and ScopeReach.canShoot or nil
 	local pick, pickScore
-	for _, m in ipairs(models) do
-		local pos = m:GetPivot().Position
-		local okReach = true
-		if reach then local ok, r = pcall(reach, lp, pos.Z) okReach = ok and r end
-		if okReach then
-			local score
-			local miss = missingOrder[m.Name]
-			if S.indexCollect and miss then
-				score = 1e6 - miss * 100 + rankOf(m) -- lowest map first
-			elseif S.farm then
-				score = rankOf(m)
+	for _, e in ipairs(herdEntries) do
+		local pos = entryPos(e)
+		if pos then
+			local okReach = true
+			if reach then local ok, r = pcall(reach, lp, pos.Z) okReach = ok and r end
+			if okReach then
+				local score
+				local miss = missingOrder[e.Name]
+				if S.indexCollect and miss then
+					score = 1e6 - miss * 100 + rankOf(e.Name) -- lowest map first
+				elseif S.farm then
+					score = rankOf(e.Name)
+				end
+				if score and (not pickScore or score > pickScore) then pick, pickScore = e, score end
 			end
-			if score and (not pickScore or score > pickScore) then pick, pickScore = m, score end
 		end
 	end
 	if not pick then return end
 	lastShot = os.clock()
-	local pos = pick:GetPivot().Position
-	if not S.silent then fire("ShotFx", pos) end -- ShotFx only broadcasts the tracer to other players
-	fire("HerdShoot", pick:GetAttribute("HerdId"))
+	for i, e in ipairs(herdEntries) do if e == pick then table.remove(herdEntries, i) break end end
+	if not S.silent then local p = entryPos(pick) if p then fire("ShotFx", p) end end
+	fire("HerdShoot", pick.Id)
 end
 
 local function onScopeLine() return lp:GetAttribute("OnScopeLine") == true end
@@ -270,7 +288,7 @@ task.spawn(function() -- plain auto training (no cycle)
 	end
 end)
 
-task.spawn(function() -- x2 popup taps
+task.spawn(function() -- x2 popup taps (AfkBoost, no args)
 	while not dead do
 		task.wait(0.5)
 		if S.taps and isTraining() then fire("AfkBoost") end
@@ -316,6 +334,13 @@ tick(4, "indexClaim", function()
 	local ok, c = pcall(AnimalIndex.claimable, lp)
 	if ok and type(c) == "table" then
 		for stage, v in pairs(c) do if v == true then fire("ClaimTrail", stage); task.wait(0.2) end end
+	end
+end)
+
+task.spawn(function() -- keep the herd list fresh
+	while not dead do
+		if S.farm or S.indexCollect then pcall(refreshHerd) end
+		task.wait(1)
 	end
 end)
 
@@ -387,6 +412,7 @@ sFarm:Toggle({Text="Farm best rarity (non-stop)", Default=false, Callback=functi
 sFarm:Toggle({Text="Collect missing index animals (lowest map first)", Default=false, Callback=function(v) S.indexCollect=v; if v then pcall(refreshMissing) end end})
 sFarm:Toggle({Text="Silent snipe (hide shots from others)", Default=true, Callback=function(v) S.silent=v end})
 sFarm:Toggle({Text="Skip scope intro & cinema", Default=true, Callback=function(v) S.skipCinema=v; patchCinema(v) end})
+sFarm:Slider({Text="Only this stage (0 = all reached)", Min=0, Max=20, Default=0, Format="%d", Callback=function(v) S.stageOnly=v end})
 sFarm:Button({Text="Teleport to scope line", Callback=function() if not goToScope() then notify("Scope zone not found") end end})
 
 local sCycle = tSnipe:Section("Training + Snipe Cycle")
