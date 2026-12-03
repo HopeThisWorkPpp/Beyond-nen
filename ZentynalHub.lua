@@ -394,6 +394,11 @@ function Hub.GamesTab(window, opts)
 				window:Notify({ Title = "Discord", Content = "Invite copied. Paste it in your browser to join.", Duration = 5 })
 			end
 		end
+		if g.premium and string.lower(tostring((ENV.Zentynal and ENV.Zentynal.tier) or "free")) ~= "premium" then
+			return "Premium only", "needs a premium key", function()
+				window:Notify({ Title = "Premium required", Content = "This game needs a premium key. Buy one in the Discord (buy-premium).", Duration = 6 })
+			end
+		end
 		if id == game.PlaceId then
 			return "Loaded  ✓", "you're playing this game", function()
 				window:Notify({ Title = tostring(g.name), Content = "Already running here. Check the tabs on the left.", Duration = 4 })
@@ -418,6 +423,7 @@ function Hub.GamesTab(window, opts)
 		local status = string.lower(tostring(g.status or "online"))
 		if status == "online" then pill(pills, "Online", "good", 1) else pill(pills, "Coming soon", "warn", 1) end
 		if tonumber(g.place_id) == game.PlaceId then pill(pills, "You're here", "accent", 2) end
+		if g.premium then pill(pills, "PREMIUM", "warn", 3) end
 		local label, sub, fn = actionFor(g)
 		actionLbl.Text = label
 		hint.Text = sub
