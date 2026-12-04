@@ -17,6 +17,14 @@
       "description": "Auto snipe, training cycle, index collect, quests, upgrades and rewards."
     },
     {
+      "name": "Practical Basketball",
+      "place_id": 124235162470177,
+      "script": "games/PracticalBasketball.lua",
+      "premium": true,
+      "status": "soon",
+      "description": "Premium game. Coming soon."
+    },
+    {
       "name": "More games soon",
       "tag": "Suggest a game",
       "place_id": null,
