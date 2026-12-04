@@ -19,22 +19,7 @@
     {
       "name": "Practical Basketball",
       "place_id": 124235162470177,
-      "script": "games/PracticalBasketball.lua",
-      "premium": true,
-      "status": "online",
-      "description": "Premium game. Auto play, perfect timing, auto shoot, defense, badge farm and more."
-    },
-    {
-      "name": "Practical Basketball",
-      "place_id": 115491614485922,
-      "script": "games/PracticalBasketball.lua",
-      "premium": true,
-      "status": "online",
-      "description": "Premium game. Auto play, perfect timing, auto shoot, defense, badge farm and more."
-    },
-    {
-      "name": "Practical Basketball",
-      "place_id": 85576197307056,
+      "place_ids": [124235162470177, 115491614485922, 85576197307056, 119587547774646],
       "script": "games/PracticalBasketball.lua",
       "premium": true,
       "status": "online",
