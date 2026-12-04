@@ -21,8 +21,8 @@
       "place_id": 124235162470177,
       "script": "games/PracticalBasketball.lua",
       "premium": true,
-      "status": "soon",
-      "description": "Premium game. Coming soon."
+      "status": "online",
+      "description": "Premium game. Auto play, perfect timing, auto shoot, defense, badge farm and more."
     },
     {
       "name": "More games soon",
