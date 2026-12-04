@@ -74,6 +74,16 @@ if not hubSrc then error("[Zentynal] Could not download the hub") end
 local hubFn, hubErr = loadstring(hubSrc, "@ZentynalHub")
 if not hubFn then error("[Zentynal] Hub failed to compile: " .. tostring(hubErr)) end
 local Hub = hubFn()
+-- one games.json entry may list several place ids (place_ids); make the hub treat the current one as the entry's place_id
+pcall(function()
+	for _, g in ipairs(Hub.LoadGames()) do
+		if type(g.place_ids) == "table" then
+			for _, pid in ipairs(g.place_ids) do
+				if tonumber(pid) == game.PlaceId then g.place_id = game.PlaceId break end
+			end
+		end
+	end
+end)
 local lib = Hub.LoadLib()
 
 local gameScript, info
@@ -89,7 +99,11 @@ do
 	local ok, data = pcall(function() return HttpService:JSONDecode(body or "") end)
 	if ok and type(data) == "table" and type(data.games) == "table" then
 		for _, g in ipairs(data.games) do
-			if tonumber(g.place_id) == game.PlaceId then gameEntry = g break end
+			local hit = tonumber(g.place_id) == game.PlaceId
+			if not hit and type(g.place_ids) == "table" then
+				for _, pid in ipairs(g.place_ids) do if tonumber(pid) == game.PlaceId then hit = true break end end
+			end
+			if hit then gameEntry = g break end
 		end
 	end
 end
