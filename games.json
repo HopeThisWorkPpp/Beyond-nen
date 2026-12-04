@@ -25,6 +25,22 @@
       "description": "Premium game. Auto play, perfect timing, auto shoot, defense, badge farm and more."
     },
     {
+      "name": "Practical Basketball",
+      "place_id": 115491614485922,
+      "script": "games/PracticalBasketball.lua",
+      "premium": true,
+      "status": "online",
+      "description": "Premium game. Auto play, perfect timing, auto shoot, defense, badge farm and more."
+    },
+    {
+      "name": "Practical Basketball",
+      "place_id": 85576197307056,
+      "script": "games/PracticalBasketball.lua",
+      "premium": true,
+      "status": "online",
+      "description": "Premium game. Auto play, perfect timing, auto shoot, defense, badge farm and more."
+    },
+    {
       "name": "More games soon",
       "tag": "Suggest a game",
       "place_id": null,
