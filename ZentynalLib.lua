@@ -1,5 +1,5 @@
 --[[
-	Zentynal UI  v2
+	Zentynal UI  v3
 	Mobile + PC friendly script hub UI library.
 
 	Quick start:
@@ -27,24 +27,25 @@ local RunService = game:GetService("RunService")
 local LocalPlayer = Players.LocalPlayer or Players.PlayerAdded:Wait()
 
 local LIB_NAME = "Zentynal"
-local VERSION = "2.0.0"
+local VERSION = "3.0.0"
 
 -- ═══════════════════════════════════════════════════════════════════════
 -- Theme (live re-paintable)
 -- ═══════════════════════════════════════════════════════════════════════
 local Theme = {
-	bg = Color3.fromRGB(13, 13, 16),
-	sidebar = Color3.fromRGB(17, 17, 21),
-	panel = Color3.fromRGB(21, 21, 26),
-	panelHi = Color3.fromRGB(28, 28, 34),
-	panelAlt = Color3.fromRGB(31, 31, 38),
-	tile = Color3.fromRGB(27, 27, 33),
-	stroke = Color3.fromRGB(40, 40, 48),
-	strokeHi = Color3.fromRGB(66, 66, 78),
+	bg = Color3.fromRGB(11, 11, 15),
+	sidebar = Color3.fromRGB(15, 15, 20),
+	panel = Color3.fromRGB(20, 20, 27),
+	panelHi = Color3.fromRGB(28, 28, 37),
+	panelAlt = Color3.fromRGB(30, 30, 40),
+	tile = Color3.fromRGB(25, 25, 33),
+	stroke = Color3.fromRGB(38, 38, 50),
+	strokeHi = Color3.fromRGB(64, 64, 82),
 	text = Color3.fromRGB(236, 236, 242),
 	textDim = Color3.fromRGB(152, 152, 166),
 	textMute = Color3.fromRGB(102, 102, 116),
 	accent = Color3.fromRGB(139, 112, 255),
+	accent2 = Color3.fromRGB(236, 72, 153), -- second gradient stop
 	accentText = Color3.fromRGB(255, 255, 255),
 	off = Color3.fromRGB(38, 38, 46),
 	good = Color3.fromRGB(74, 222, 128),
@@ -55,12 +56,14 @@ local Theme = {
 }
 
 local Presets = {
-	Midnight = { accent = Color3.fromRGB(139, 112, 255), accentText = Color3.fromRGB(255, 255, 255) },
-	Mint = { accent = Color3.fromRGB(52, 211, 153), accentText = Color3.fromRGB(10, 20, 16) },
-	Crimson = { accent = Color3.fromRGB(239, 68, 68), accentText = Color3.fromRGB(255, 255, 255) },
-	Ocean = { accent = Color3.fromRGB(56, 189, 248), accentText = Color3.fromRGB(8, 20, 30) },
-	Sunset = { accent = Color3.fromRGB(251, 146, 60), accentText = Color3.fromRGB(30, 14, 4) },
-	Mono = { accent = Color3.fromRGB(232, 232, 238), accentText = Color3.fromRGB(14, 14, 18) },
+	Midnight = { accent = Color3.fromRGB(139, 112, 255), accent2 = Color3.fromRGB(236, 72, 153), accentText = Color3.fromRGB(255, 255, 255) },
+	Mint = { accent = Color3.fromRGB(52, 211, 153), accent2 = Color3.fromRGB(34, 211, 238), accentText = Color3.fromRGB(10, 20, 16) },
+	Crimson = { accent = Color3.fromRGB(239, 68, 68), accent2 = Color3.fromRGB(249, 115, 22), accentText = Color3.fromRGB(255, 255, 255) },
+	Ocean = { accent = Color3.fromRGB(56, 189, 248), accent2 = Color3.fromRGB(99, 102, 241), accentText = Color3.fromRGB(8, 20, 30) },
+	Sunset = { accent = Color3.fromRGB(251, 146, 60), accent2 = Color3.fromRGB(244, 63, 94), accentText = Color3.fromRGB(30, 14, 4) },
+	Aurora = { accent = Color3.fromRGB(45, 212, 191), accent2 = Color3.fromRGB(168, 85, 247), accentText = Color3.fromRGB(6, 22, 20) },
+	Gold = { accent = Color3.fromRGB(250, 204, 21), accent2 = Color3.fromRGB(245, 158, 11), accentText = Color3.fromRGB(28, 20, 2) },
+	Mono = { accent = Color3.fromRGB(232, 232, 238), accent2 = Color3.fromRGB(150, 150, 162), accentText = Color3.fromRGB(14, 14, 18) },
 }
 
 local Library = {
@@ -73,6 +76,12 @@ local Library = {
 
 local themed = {}       -- [Instance] = { Prop = themeKey }
 local themeHooks = {}   -- functions re-run on theme change
+local gradients = {}    -- [UIGradient] = { keyA, keyB }
+
+local function accentPair(c)
+	local h, sat, v = c:ToHSV()
+	return Color3.fromHSV((h + 0.09) % 1, math.clamp(sat, 0, 1), v)
+end
 
 local function paint(inst, map)
 	local entry = themed[inst]
@@ -93,6 +102,15 @@ end
 function Library.SetTheme(patch)
 	if type(patch) == "string" then patch = Presets[patch] end
 	for k, v in pairs(patch or {}) do Theme[k] = v end
+	-- older presets only set accent: derive a matching second gradient stop
+	if patch and patch.accent and not patch.accent2 then Theme.accent2 = accentPair(patch.accent) end
+	for g, keys in pairs(gradients) do
+		if g.Parent == nil then
+			gradients[g] = nil
+		else
+			pcall(function() g.Color = ColorSequence.new(Theme[keys[1]], Theme[keys[2]]) end)
+		end
+	end
 	for inst, map in pairs(themed) do
 		if inst.Parent == nil then
 			themed[inst] = nil
@@ -142,6 +160,27 @@ local function list(parent, gap, horizontal)
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		FillDirection = horizontal and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical,
 	}, parent)
+end
+
+-- Theme-aware two-stop gradient (repaints with SetTheme)
+local function gradient(parent, keyA, keyB, rot, transparency)
+	local g = mk("UIGradient", { Rotation = rot or 0, Color = ColorSequence.new(Theme[keyA or "accent"], Theme[keyB or "accent2"]) }, parent)
+	if transparency then g.Transparency = transparency end
+	gradients[g] = { keyA or "accent", keyB or "accent2" }
+	return g
+end
+
+-- Static shading gradient: darkens the bottom of a frame, whatever its colour
+local function shadeGrad(parent, amount, rot)
+	local d = 1 - (amount or 0.12)
+	return mk("UIGradient", { Rotation = rot or 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.new(d, d, d)) }, parent)
+end
+
+local function fadeSeq(a, b, c)
+	if c then
+		return NumberSequence.new({ NumberSequenceKeypoint.new(0, a), NumberSequenceKeypoint.new(0.5, b), NumberSequenceKeypoint.new(1, c) })
+	end
+	return NumberSequence.new(a, b)
 end
 
 local function tween(obj, props, t, style, dir)
@@ -394,11 +433,11 @@ local function chevron(parent, key)
 end
 
 local function brandMark(parent, size, text)
-	local w = mk("Frame", { BorderSizePixel = 0, Size = UDim2.fromOffset(size, size) }, parent)
-	corner(w, math.floor(size / 2))
-	paint(w, { BackgroundColor3 = "panelAlt" })
-	stroke(w, "accent", 0.35, 1.5)
-	label(w, { Text = text or "Z", Font = Enum.Font.GothamBlack, TextSize = math.floor(size * 0.5), Size = UDim2.fromScale(1, 1), AlignX = Enum.TextXAlignment.Center, Color = "accent" })
+	local w = mk("Frame", { BorderSizePixel = 0, Size = UDim2.fromOffset(size, size), BackgroundColor3 = Color3.new(1, 1, 1) }, parent)
+	corner(w, math.floor(size * 0.32))
+	gradient(w, "accent", "accent2", 45)
+	local ring = mk("UIStroke", { Thickness = 1, Transparency = 0.75, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = Color3.new(1, 1, 1) }, w)
+	label(w, { Text = text or "Z", Font = Enum.Font.GothamBlack, TextSize = math.floor(size * 0.5), Size = UDim2.fromScale(1, 1), AlignX = Enum.TextXAlignment.Center, Color = "accentText" })
 	return w
 end
 
@@ -409,28 +448,35 @@ local function createSection(window, tab, title, opts)
 	opts = opts or {}
 	local RH = window.Compact and 34 or 30
 	local card = mk("Frame", { Name = "Section_" .. tostring(title), BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y }, nil)
-	corner(card, 10)
+	corner(card, 12)
 	paint(card, { BackgroundColor3 = "panel" })
-	stroke(card, "stroke", 0)
+	shadeGrad(card, 0.14)
+	local cardStroke = stroke(card, "stroke", 0)
 	list(card, 0)
 
-	local head = mk("TextButton", { Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 40), LayoutOrder = 0 }, card)
-	local ib = mk("Frame", { BorderSizePixel = 0, Size = UDim2.fromOffset(26, 26), Position = UDim2.fromOffset(10, 7) }, head)
-	corner(ib, 7)
-	paint(ib, { BackgroundColor3 = "panelAlt" })
-	iconBox(ib, opts.Icon or title, "text", 20).Position = UDim2.fromOffset(1, 1)
-	label(head, { Text = tostring(title or "Section"), Font = Enum.Font.GothamBold, TextSize = 13, Position = UDim2.fromOffset(44, 0), Size = UDim2.new(1, -80, 1, 0), Truncate = true })
+	local head = mk("TextButton", { Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 44), LayoutOrder = 0 }, card)
+	local ib = mk("Frame", { BorderSizePixel = 0, Size = UDim2.fromOffset(28, 28), Position = UDim2.fromOffset(12, 8), BackgroundColor3 = Color3.new(1, 1, 1) }, head)
+	corner(ib, 8)
+	gradient(ib, "accent", "accent2", 45)
+	iconBox(ib, opts.Icon or title, "accentText", 20).Position = UDim2.fromOffset(2, 2)
+	label(head, { Text = tostring(title or "Section"), Font = Enum.Font.GothamBold, TextSize = 14, Position = UDim2.fromOffset(50, 0), Size = UDim2.new(1, -86, 1, 0), Truncate = true })
 	local chev = chevron(head, "textDim")
 	chev.AnchorPoint = Vector2.new(1, 0.5)
 	chev.Position = UDim2.new(1, -14, 0.5, 0)
+	-- accent hairline under the header, fading out to the right
+	local hair = mk("Frame", { BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, 0), Size = UDim2.new(1, -24, 0, 1), BackgroundColor3 = Color3.new(1, 1, 1) }, head)
+	gradient(hair, "accent", "accent2", 0, fadeSeq(0.2, 0.75, 1))
+	head.MouseEnter:Connect(function() tween(cardStroke, { Color = Theme.strokeHi }, 0.15) end)
+	head.MouseLeave:Connect(function() tween(cardStroke, { Color = Theme.stroke }, 0.2) end)
 
 	local body = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 1 }, card)
-	pad(body, 0, 12, 12, 12)
+	pad(body, 10, 12, 12, 12)
 	list(body, 6)
 
 	local collapsed = opts.Collapsed == true
 	local function applyCollapse(anim)
 		body.Visible = not collapsed
+		hair.Visible = not collapsed
 		if anim then tween(chev, { Rotation = collapsed and -90 or 0 }, 0.18) else chev.Rotation = collapsed and -90 or 0 end
 	end
 	applyCollapse(false)
@@ -496,41 +542,47 @@ local function createSection(window, tab, title, opts)
 		return r
 	end
 
-	-- Toggle (checkbox) -------------------------------------------------
+	-- Toggle (switch) ---------------------------------------------------
 	function S:Toggle(o)
 		o = o or {}
 		local desc = tostring(o.Description or "")
 		local h = desc ~= "" and RH + 14 or RH
 		local r = mk("TextButton", { Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, h), LayoutOrder = nextOrder() }, body)
 		track((o.Text or "") .. " " .. desc, r)
-		local box = mk("Frame", { BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.fromOffset(18, 18) }, r)
-		corner(box, 5)
-		local bs = stroke(box, "strokeHi", 0)
-		local c1 = mk("Frame", { BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(2, 6), Position = UDim2.fromOffset(6.5, 10), Rotation = -45 }, box)
-		local c2 = mk("Frame", { BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(2, 10), Position = UDim2.fromOffset(10.5, 8.5), Rotation = 45 }, box)
-		corner(c1, 1) corner(c2, 1)
-		paint(c1, { BackgroundColor3 = "accentText" }) paint(c2, { BackgroundColor3 = "accentText" })
-		local scale = mk("UIScale", { Scale = 1 }, box)
-		label(r, { Text = tostring(o.Text or "Toggle"), TextSize = 13, Position = UDim2.new(0, 28, 0, desc ~= "" and 5 or 0), Size = UDim2.new(1, -28, 0, desc ~= "" and 16 or h), Truncate = true })
+		local SW, SH = 38, 22
+		local sw = mk("Frame", { BorderSizePixel = 0, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(SW, SH) }, r)
+		corner(sw, SH / 2)
+		local bs = stroke(sw, "strokeHi", 0)
+		local fill = mk("Frame", { BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1 }, sw)
+		corner(fill, SH / 2)
+		gradient(fill, "accent", "accent2", 0)
+		local knob = mk("Frame", { BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 3, 0.5, 0), Size = UDim2.fromOffset(SH - 6, SH - 6), ZIndex = 2 }, sw)
+		corner(knob, (SH - 6) / 2)
+		local scale = mk("UIScale", { Scale = 1 }, knob)
+		local txt = label(r, { Text = tostring(o.Text or "Toggle"), TextSize = 13, Position = UDim2.new(0, 0, 0, desc ~= "" and 5 or 0), Size = UDim2.new(1, -(SW + 10), 0, desc ~= "" and 16 or h), Truncate = true })
 		if desc ~= "" then
-			label(r, { Text = desc, Font = Enum.Font.Gotham, TextSize = 11, Color = "textMute", Position = UDim2.fromOffset(28, 22), Size = UDim2.new(1, -28, 0, 14), Truncate = true })
+			label(r, { Text = desc, Font = Enum.Font.Gotham, TextSize = 11, Color = "textMute", Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, -(SW + 10), 0, 14), Truncate = true })
 		end
 		local on = o.Default == true
 		local function render(anim)
-			local t = anim and 0.14 or 0
-			tween(box, { BackgroundColor3 = on and Theme.accent or Theme.off }, t)
-			tween(bs, { Color = on and Theme.accent or Theme.strokeHi }, t)
-			c1.Visible, c2.Visible = on, on
+			local t = anim and 0.18 or 0
+			tween(sw, { BackgroundColor3 = Theme.off }, t)
+			tween(fill, { BackgroundTransparency = on and 0 or 1 }, t)
+			tween(bs, { Color = on and Theme.accent or Theme.strokeHi, Transparency = on and 0.4 or 0 }, t)
+			tween(knob, { Position = on and UDim2.new(1, -(SH - 3), 0.5, 0) or UDim2.new(0, 3, 0.5, 0),
+				BackgroundColor3 = on and Theme.white or Theme.textDim }, t, Enum.EasingStyle.Quint)
 		end
 		render(false)
-		onTheme(function() render(false) end)
+		onTheme(function() if sw.Parent then render(false) end end)
+		r.MouseEnter:Connect(function() if not on then tween(bs, { Color = Theme.accent }, 0.12) end end)
+		r.MouseLeave:Connect(function() if not on then tween(bs, { Color = Theme.strokeHi }, 0.15) end end)
 		local ctrl = { Flag = o.Flag, Type = "Toggle" }
 		function ctrl.Get() return on end
 		function ctrl.Set(self, v, silent)
 			v, silent = fixSelf(self, v, silent)
 			on = v and true or false
 			render(true)
-			if on then scale.Scale = 0.8 tween(scale, { Scale = 1 }, 0.25, Enum.EasingStyle.Back) end
+			scale.Scale = 0.75 tween(scale, { Scale = 1 }, 0.3, Enum.EasingStyle.Back)
 			window:_refreshCount()
 			if not silent and o.Callback then task.spawn(o.Callback, on) end
 		end
@@ -545,14 +597,20 @@ local function createSection(window, tab, title, opts)
 	function S:Button(o)
 		o = o or {}
 		local b = mk("TextButton", { AutoButtonColor = false, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, RH), Text = "", LayoutOrder = nextOrder() }, body)
-		corner(b, 7)
-		paint(b, { BackgroundColor3 = o.Primary and "accent" or "panelAlt" })
-		local st = stroke(b, "stroke", 0)
+		corner(b, 8)
+		if o.Primary then
+			b.BackgroundColor3 = Color3.new(1, 1, 1)
+			gradient(b, "accent", "accent2", 0)
+		else
+			paint(b, { BackgroundColor3 = "panelAlt" })
+			shadeGrad(b, 0.1)
+		end
+		local st = stroke(b, "stroke", o.Primary and 1 or 0)
 		local l = label(b, { Text = tostring(o.Text or "Button"), Font = Enum.Font.GothamBold, TextSize = 12, Size = UDim2.fromScale(1, 1), AlignX = Enum.TextXAlignment.Center,
 			Color = o.Danger and "bad" or (o.Primary and "accentText" or "text") })
 		track(o.Text, b)
 		local sc = mk("UIScale", { Scale = 1 }, b)
-		b.MouseEnter:Connect(function() if not o.Primary then tween(b, { BackgroundColor3 = Theme.panelHi }, 0.12) end tween(st, { Color = Theme.strokeHi }, 0.12) end)
+		b.MouseEnter:Connect(function() if not o.Primary then tween(b, { BackgroundColor3 = Theme.panelHi }, 0.12) end tween(st, { Color = o.Danger and Theme.bad or Theme.accent }, 0.12) end)
 		b.MouseLeave:Connect(function() if not o.Primary then tween(b, { BackgroundColor3 = Theme.panelAlt }, 0.18) end tween(st, { Color = Theme.stroke }, 0.18) end)
 		b.MouseButton1Click:Connect(function()
 			sc.Scale = 0.96 tween(sc, { Scale = 1 }, 0.2, Enum.EasingStyle.Back)
@@ -575,18 +633,20 @@ local function createSection(window, tab, title, opts)
 		label(r, { Text = tostring(o.Text or "Slider"), TextSize = 13, Size = UDim2.new(1, -64, 0, 18), Truncate = true })
 		local vbox = mk("TextBox", { BorderSizePixel = 0, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(52, 20),
 			Font = Enum.Font.GothamBold, TextSize = 11, Text = "", ClearTextOnFocus = false }, r)
-		corner(vbox, 5)
-		paint(vbox, { BackgroundColor3 = "panelAlt", TextColor3 = "text" })
+		corner(vbox, 6)
+		paint(vbox, { BackgroundColor3 = "panelAlt", TextColor3 = "accent" })
+		stroke(vbox, "stroke", 0)
 		local hit = mk("TextButton", { Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.new(0, 0, 1, -18), Size = UDim2.new(1, 0, 0, 18) }, r)
-		local bar = mk("Frame", { BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.new(1, 0, 0, 4) }, hit)
-		corner(bar, 2)
+		local bar = mk("Frame", { BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.new(1, 0, 0, 6) }, hit)
+		corner(bar, 3)
 		paint(bar, { BackgroundColor3 = "off" })
-		local fill = mk("Frame", { BorderSizePixel = 0, Size = UDim2.new(0, 0, 1, 0) }, bar)
-		corner(fill, 2)
-		paint(fill, { BackgroundColor3 = "accent" })
-		local knob = mk("Frame", { BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.fromOffset(12, 12) }, bar)
-		corner(knob, 6)
-		paint(knob, { BackgroundColor3 = "text" })
+		local fill = mk("Frame", { BorderSizePixel = 0, Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = Color3.new(1, 1, 1) }, bar)
+		corner(fill, 3)
+		gradient(fill, "accent", "accent2", 0)
+		local knob = mk("Frame", { BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.fromOffset(14, 14), ZIndex = 2 }, bar)
+		corner(knob, 7)
+		paint(knob, { BackgroundColor3 = "white" })
+		stroke(knob, "accent", 0, 2)
 		local function round(v)
 			if inc and inc > 0 then v = math.floor((v - minV) / inc + 0.5) * inc + minV end
 			return math.clamp(v, minV, maxV)
@@ -615,10 +675,10 @@ local function createSection(window, tab, title, opts)
 		hit.InputBegan:Connect(function(input)
 			if not isPress(input) then return end
 			fromInput(input)
-			tween(knob, { Size = UDim2.fromOffset(16, 16) }, 0.1)
+			tween(knob, { Size = UDim2.fromOffset(18, 18) }, 0.1)
 			Drag.start(function(i) fromInput(i) end)
 		end)
-		hit.InputEnded:Connect(function(input) if isPress(input) then tween(knob, { Size = UDim2.fromOffset(12, 12) }, 0.12) end end)
+		hit.InputEnded:Connect(function(input) if isPress(input) then tween(knob, { Size = UDim2.fromOffset(14, 14) }, 0.12) end end)
 		vbox.FocusLost:Connect(function()
 			local n = tonumber((vbox.Text:gsub("[^%d%.%-]", "")))
 			if n then ctrl:Set(n) else show() end
@@ -646,9 +706,12 @@ local function createSection(window, tab, title, opts)
 		track((o.Text or "") .. " " .. table.concat(options, " "), r)
 		label(r, { Text = tostring(o.Text or "Dropdown"), TextSize = 12, Color = "textDim", Size = UDim2.new(1, 0, 0, 16) })
 		local btn = mk("TextButton", { Text = "", AutoButtonColor = false, BorderSizePixel = 0, Position = UDim2.fromOffset(0, 20), Size = UDim2.new(1, 0, 0, RH) }, r)
-		corner(btn, 7)
+		corner(btn, 8)
 		paint(btn, { BackgroundColor3 = "panelAlt" })
+		shadeGrad(btn, 0.08)
 		local bst = stroke(btn, "stroke", 0)
+		btn.MouseEnter:Connect(function() tween(bst, { Color = Theme.strokeHi }, 0.12) end)
+		btn.MouseLeave:Connect(function() tween(bst, { Color = Theme.stroke }, 0.15) end)
 		local vl = label(btn, { Text = "", TextSize = 12, Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -34, 1, 0), Truncate = true })
 		local chev = chevron(btn, "textDim")
 		chev.AnchorPoint = Vector2.new(1, 0.5)
@@ -738,7 +801,7 @@ local function createSection(window, tab, title, opts)
 					local it = mk("TextButton", { Text = "", AutoButtonColor = false, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, itemH), LayoutOrder = i, BackgroundTransparency = sel and 0 or 1 }, sc)
 					corner(it, 6)
 					paint(it, { BackgroundColor3 = "panelHi" })
-					label(it, { Text = tostring(opt), TextSize = 12, Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -30, 1, 0), Truncate = true, Color = sel and "accent" or "text" })
+					label(it, { Text = tostring(opt), TextSize = 12, Font = sel and Enum.Font.GothamBold or Enum.Font.GothamMedium, Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -30, 1, 0), Truncate = true, Color = sel and "accent" or "text" })
 					local dot = mk("Frame", { BorderSizePixel = 0, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(6, 6), Visible = sel and true or false }, it)
 					corner(dot, 3)
 					paint(dot, { BackgroundColor3 = "accent" })
@@ -788,7 +851,7 @@ local function createSection(window, tab, title, opts)
 		label(r, { Text = tostring(o.Text or "Input"), TextSize = 12, Color = "textDim", Size = UDim2.new(1, 0, 0, 16) })
 		local tb = mk("TextBox", { BorderSizePixel = 0, Position = UDim2.fromOffset(0, 20), Size = UDim2.new(1, 0, 0, RH), Font = Enum.Font.Gotham, TextSize = 12,
 			Text = tostring(o.Default or ""), PlaceholderText = tostring(o.Placeholder or ""), ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left }, r)
-		corner(tb, 7)
+		corner(tb, 8)
 		pad(tb, 0, 0, 10, 10)
 		paint(tb, { BackgroundColor3 = "panelAlt", TextColor3 = "text", PlaceholderColor3 = "textMute" })
 		local st = stroke(tb, "stroke", 0)
@@ -815,10 +878,13 @@ local function createSection(window, tab, title, opts)
 		local b = mk("TextButton", { AutoButtonColor = false, BorderSizePixel = 0, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0),
 			Size = UDim2.fromOffset(80, RH - 6), Font = Enum.Font.GothamBold, TextSize = 11, Text = "" }, r)
 		corner(b, 6)
-		paint(b, { BackgroundColor3 = "panelAlt", TextColor3 = "text" })
-		stroke(b, "stroke", 0)
+		paint(b, { BackgroundColor3 = "panelAlt", TextColor3 = "accent" })
+		local kst = stroke(b, "stroke", 0)
 		local listening = false
-		local function show() b.Text = listening and "..." or (key and key.Name or "None") end
+		local function show()
+			b.Text = listening and "press a key" or (key and key.Name or "None")
+			tween(kst, { Color = listening and Theme.accent or Theme.stroke }, 0.12)
+		end
 		show()
 		b.MouseButton1Click:Connect(function() listening = true show() end)
 		local ctrl = { Flag = o.Flag, Type = "Keybind" }
@@ -847,10 +913,15 @@ local function createSection(window, tab, title, opts)
 		local refs = {}
 		for i, t in ipairs(tiles or {}) do
 			local tile = mk("Frame", { BorderSizePixel = 0, LayoutOrder = i }, holder)
-			corner(tile, 7)
+			corner(tile, 8)
 			paint(tile, { BackgroundColor3 = "tile" })
-			local v = label(tile, { Text = "", Font = Enum.Font.GothamBold, TextSize = 14, Position = UDim2.fromOffset(10, 7), Size = UDim2.new(1, -14, 0, 18), Truncate = true })
-			label(tile, { Text = tostring(t[1]), Font = Enum.Font.Gotham, TextSize = 10, Color = "textMute", Position = UDim2.fromOffset(10, 26), Size = UDim2.new(1, -14, 0, 12), Truncate = true })
+			shadeGrad(tile, 0.12)
+			stroke(tile, "stroke", 0.3)
+			local strip = mk("Frame", { BorderSizePixel = 0, Position = UDim2.fromOffset(0, 10), Size = UDim2.new(0, 3, 1, -20), BackgroundColor3 = Color3.new(1, 1, 1) }, tile)
+			corner(strip, 2)
+			gradient(strip, "accent", "accent2", 90)
+			local v = label(tile, { Text = "", Font = Enum.Font.GothamBold, TextSize = 14, Position = UDim2.fromOffset(12, 7), Size = UDim2.new(1, -16, 0, 18), Truncate = true })
+			label(tile, { Text = string.upper(tostring(t[1])), Font = Enum.Font.GothamBold, TextSize = 9, Color = "textMute", Position = UDim2.fromOffset(12, 27), Size = UDim2.new(1, -16, 0, 12), Truncate = true })
 			refs[i] = { label = v, src = t[2] }
 		end
 		track(table.concat((function() local o2 = {} for _, t in ipairs(tiles or {}) do o2[#o2 + 1] = tostring(t[1]) end return o2 end)(), " "), holder)
@@ -915,24 +986,43 @@ function Library.CreateWindow(opts)
 	-- Main frame
 	local main = mk("Frame", { Name = "Main", BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(baseW, baseH), ClipsDescendants = true }, screen)
-	corner(main, 12)
+	corner(main, 14)
 	paint(main, { BackgroundColor3 = "bg" })
 	stroke(main, "stroke", 0)
 	local uiScale = mk("UIScale", { Scale = 1 }, main)
 	window.Main = main
+
+	-- soft drop shadow (sibling of main so ClipsDescendants doesn't cut it)
+	local shadow = mk("ImageLabel", { Name = "Shadow", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Image = "rbxassetid://6014261993",
+		ImageColor3 = Color3.new(0, 0, 0), ImageTransparency = 0.45, ScaleType = Enum.ScaleType.Slice, SliceCenter = Rect.new(49, 49, 450, 450), ZIndex = 0 }, screen)
+	local function syncShadow()
+		local sc = uiScale.Scale
+		shadow.Position = main.Position
+		shadow.Size = UDim2.fromOffset(main.Size.X.Offset * sc + 70, main.Size.Y.Offset * sc + 70)
+		shadow.Visible = main.Visible
+	end
+	main:GetPropertyChangedSignal("Position"):Connect(syncShadow)
+	main:GetPropertyChangedSignal("Size"):Connect(syncShadow)
+	main:GetPropertyChangedSignal("Visible"):Connect(syncShadow)
+	uiScale:GetPropertyChangedSignal("Scale"):Connect(syncShadow)
+
+	-- accent glow line across the top edge
+	local topGlow = mk("Frame", { Name = "TopGlow", BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 2), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 6 }, main)
+	gradient(topGlow, "accent", "accent2", 0, fadeSeq(0.6, 0, 0.6))
 
 	-- Sidebar ------------------------------------------------------------
 	local SIDE_OPEN, SIDE_SHUT = 172, 56
 	local sideExpanded = not compact
 	local sidebar = mk("Frame", { Name = "Sidebar", BorderSizePixel = 0, Size = UDim2.new(0, sideExpanded and SIDE_OPEN or SIDE_SHUT, 1, 0) }, main)
 	paint(sidebar, { BackgroundColor3 = "sidebar" })
+	shadeGrad(sidebar, 0.18)
 	local sideLine = mk("Frame", { BorderSizePixel = 0, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.new(0, 1, 1, 0) }, sidebar)
 	paint(sideLine, { BackgroundColor3 = "stroke" })
 
 	local brandBtn = mk("TextButton", { Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 56) }, sidebar)
 	local brand = brandMark(brandBtn, 32, opts.Logo or string.sub(window.Title, 1, 1))
 	brand.Position = UDim2.fromOffset(12, 12)
-	local brandTitle = label(brandBtn, { Text = window.Title, Font = Enum.Font.GothamBold, TextSize = 14, Position = UDim2.fromOffset(52, 12), Size = UDim2.new(1, -60, 0, 16), Truncate = true })
+	local brandTitle = label(brandBtn, { Text = window.Title, Font = Enum.Font.GothamBlack, TextSize = 15, Position = UDim2.fromOffset(52, 12), Size = UDim2.new(1, -60, 0, 16), Truncate = true })
 	local brandSub = label(brandBtn, { Text = "v" .. tostring(opts.Version or VERSION), Font = Enum.Font.Gotham, TextSize = 11, Color = "textMute", Position = UDim2.fromOffset(52, 29), Size = UDim2.new(1, -60, 0, 14), Truncate = true })
 
 	local nav = mk("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromOffset(0, 60), Size = UDim2.new(1, 0, 1, -122),
@@ -947,6 +1037,8 @@ function Library.CreateWindow(opts)
 	local avatar = mk("ImageLabel", { BorderSizePixel = 0, Size = UDim2.fromOffset(34, 34), Position = UDim2.fromOffset(11, 14), Image = "" }, foot)
 	corner(avatar, 17)
 	paint(avatar, { BackgroundColor3 = "panelAlt" })
+	local avRing = mk("UIStroke", { Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = Color3.new(1, 1, 1) }, avatar)
+	gradient(avRing, "accent", "accent2", 45)
 	task.spawn(function()
 		local ok, img = pcall(function()
 			return Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
@@ -976,10 +1068,11 @@ function Library.CreateWindow(opts)
 	local content = mk("Frame", { Name = "Content", BackgroundTransparency = 1, Position = UDim2.fromOffset(sideExpanded and SIDE_OPEN or SIDE_SHUT, 0),
 		Size = UDim2.new(1, -(sideExpanded and SIDE_OPEN or SIDE_SHUT), 1, 0) }, main)
 
-	local top = mk("Frame", { Name = "Topbar", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 48) }, content)
+	local top = mk("Frame", { Name = "Topbar", BorderSizePixel = 0, BackgroundTransparency = 0.4, Size = UDim2.new(1, 0, 0, 48) }, content)
+	paint(top, { BackgroundColor3 = "sidebar" })
 	local topLine = mk("Frame", { BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 1) }, top)
 	paint(topLine, { BackgroundColor3 = "stroke" })
-	local crumb = label(top, { Text = "", Font = Enum.Font.GothamBold, TextSize = 13, Rich = true, Position = UDim2.fromOffset(16, 0), Size = UDim2.new(0.4, -16, 1, 0), Truncate = true })
+	local crumb = label(top, { Text = "", Font = Enum.Font.GothamBold, TextSize = 14, Rich = true, Position = UDim2.fromOffset(16, 0), Size = UDim2.new(0.4, -16, 1, 0), Truncate = true })
 
 	-- center pill: title + ping
 	local pill = mk("Frame", { BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.fromOffset(150, 26), Visible = not compact }, top)
@@ -1038,7 +1131,8 @@ function Library.CreateWindow(opts)
 		Position = UDim2.new(0, 16, 0.35, 0), ZIndex = 40, Visible = compact or UserInputService.TouchEnabled }, screen)
 	corner(float, 23)
 	paint(float, { BackgroundColor3 = "panel" })
-	stroke(float, "accent", 0.2, 2)
+	local floatRing = mk("UIStroke", { Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = Color3.new(1, 1, 1) }, float)
+	gradient(floatRing, "accent", "accent2", 45)
 	label(float, { Text = opts.Logo or string.sub(window.Title, 1, 1), Font = Enum.Font.GothamBlack, TextSize = 20, Size = UDim2.fromScale(1, 1), AlignX = Enum.TextXAlignment.Center, Color = "accent", ZIndex = 41 })
 
 	-- ── Scale / layout ───────────────────────────────────────────────────
@@ -1171,7 +1265,7 @@ function Library.CreateWindow(opts)
 		popLayer:ClearAllChildren()
 		local catcher = mk("TextButton", { Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 50 }, popLayer)
 		local pop = mk("Frame", { BorderSizePixel = 0, ZIndex = 51, ClipsDescendants = true }, popLayer)
-		corner(pop, 8)
+		corner(pop, 10)
 		paint(pop, { BackgroundColor3 = "panel" })
 		stroke(pop, "strokeHi", 0)
 		mk("UIScale", { Scale = self._scale }, pop)
@@ -1204,16 +1298,23 @@ function Library.CreateWindow(opts)
 		local key = (kind == "error" and "bad") or (kind == "success" and "good") or (kind == "warn" and "warn") or "accent"
 		local holder = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = toastN, ZIndex = 60 }, toastLayer)
 		local t = mk("Frame", { BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Position = UDim2.fromOffset(320, 0), ZIndex = 60 }, holder)
-		corner(t, 9)
+		corner(t, 10)
 		paint(t, { BackgroundColor3 = "panel" })
-		stroke(t, "stroke", 0)
+		shadeGrad(t, 0.12)
+		stroke(t, key, 0.55)
 		pad(t, 10, 14, 14, 12)
 		list(t, 3)
 		label(t, { Text = tostring(o.Title or self.Title), Font = Enum.Font.GothamBold, TextSize = 13, Order = 1, ZIndex = 61, Color = key })
 		label(t, { Text = tostring(o.Content or o.Text or ""), Font = Enum.Font.Gotham, TextSize = 12, Wrapped = true, Rich = true, Color = "textDim",
 			Size = UDim2.new(1, 0, 0, 0), AutoSize = Enum.AutomaticSize.Y, Order = 2, ZIndex = 61 })
-		local prog = mk("Frame", { BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 2), ZIndex = 62 }, holder)
-		paint(prog, { BackgroundColor3 = key })
+		local prog = mk("Frame", { BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 6, 1, 0), Size = UDim2.new(1, -12, 0, 2), ZIndex = 62 }, holder)
+		corner(prog, 1)
+		if key == "accent" then
+			prog.BackgroundColor3 = Color3.new(1, 1, 1)
+			gradient(prog, "accent", "accent2", 0)
+		else
+			paint(prog, { BackgroundColor3 = key })
+		end
 		tween(t, { Position = UDim2.fromOffset(0, 0) }, 0.35, Enum.EasingStyle.Quint)
 		tween(prog, { Size = UDim2.new(0, 0, 0, 2) }, dur, Enum.EasingStyle.Linear)
 		task.delay(dur, function()
@@ -1231,9 +1332,11 @@ function Library.CreateWindow(opts)
 		tween(shade, { BackgroundTransparency = 0.45 }, 0.2)
 		local box = mk("Frame", { BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(360, 0),
 			AutomaticSize = Enum.AutomaticSize.Y, ZIndex = 71 }, shade)
-		corner(box, 12)
+		corner(box, 14)
 		paint(box, { BackgroundColor3 = "panel" })
-		stroke(box, "strokeHi", 0)
+		shadeGrad(box, 0.12)
+		local boxRing = mk("UIStroke", { Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = Color3.new(1, 1, 1) }, box)
+		gradient(boxRing, "accent", "accent2", 45, fadeSeq(0.2, 0.85, 0.2))
 		pad(box, 18, 18, 18, 18)
 		list(box, 10)
 		local sc = mk("UIScale", { Scale = self._scale * 0.9 }, box)
@@ -1245,7 +1348,12 @@ function Library.CreateWindow(opts)
 		for i, b in ipairs(o.Buttons or { { Text = "OK" } }) do
 			local btn = mk("TextButton", { AutoButtonColor = false, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 34), Text = "", LayoutOrder = 10 + i, ZIndex = 72 }, box)
 			corner(btn, 8)
-			paint(btn, { BackgroundColor3 = i == 1 and "accent" or "panelAlt" })
+			if i == 1 then
+				btn.BackgroundColor3 = Color3.new(1, 1, 1)
+				gradient(btn, "accent", "accent2", 0)
+			else
+				paint(btn, { BackgroundColor3 = "panelAlt" })
+			end
 			label(btn, { Text = tostring(b.Text), Font = Enum.Font.GothamBold, TextSize = 13, Size = UDim2.fromScale(1, 1), AlignX = Enum.TextXAlignment.Center,
 				Color = i == 1 and "accentText" or "text", ZIndex = 73 })
 			btn.MouseButton1Click:Connect(function()
@@ -1281,10 +1389,12 @@ function Library.CreateWindow(opts)
 		for _, t in ipairs(self.Tabs) do
 			local sel = t == tab
 			t.Page.Visible = sel
-			tween(t.Button, { BackgroundTransparency = sel and 0 or 1 }, 0.15)
-			tween(t._bar, { Size = UDim2.fromOffset(3, sel and 16 or 0) }, 0.18)
+			tween(t.Button, { BackgroundTransparency = sel and 0.3 or 1 }, 0.15)
+			tween(t._bar, { Size = UDim2.fromOffset(3, sel and 18 or 0) }, 0.18)
+			tween(t._glow, { BackgroundTransparency = sel and 0 or 1 }, 0.18)
 			paintIcon(t._icon, t.Icon, sel and "accent" or "textDim")
 			paint(t._label, { TextColor3 = sel and "text" or "textDim" })
+			t._label.Font = sel and Enum.Font.GothamBold or Enum.Font.GothamMedium
 		end
 		self.Current = tab
 		crumb.Text = string.format("<font color=\"#%s\">%s</font>  ›  %s", Theme.textDim:ToHex(), tab.Group, tab.Name)
@@ -1306,9 +1416,12 @@ function Library.CreateWindow(opts)
 			LayoutOrder = g.Order + g.Count }, nav)
 		corner(b, 8)
 		paint(b, { BackgroundColor3 = "panelHi" })
-		tab._bar = mk("Frame", { BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.fromOffset(3, 0) }, b)
+		tab._glow = mk("Frame", { BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1 }, b)
+		corner(tab._glow, 8)
+		gradient(tab._glow, "accent", "accent2", 0, fadeSeq(0.78, 1))
+		tab._bar = mk("Frame", { BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.fromOffset(3, 0), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 2 }, b)
 		corner(tab._bar, 2)
-		paint(tab._bar, { BackgroundColor3 = "accent" })
+		gradient(tab._bar, "accent", "accent2", 90)
 		tab._icon = iconBox(b, tab.Icon, "textDim")
 		tab._icon.Position = UDim2.new(0, 8, 0.5, -12)
 		tab._label = label(b, { Text = tab.Name, TextSize = 13, Color = "textDim", Position = UDim2.fromOffset(40, 0), Size = UDim2.new(1, -44, 1, 0), Truncate = true })
@@ -1555,7 +1668,7 @@ function Library.CreateWindow(opts)
 		local names = {}
 		for n in pairs(Presets) do names[#names + 1] = n end
 		table.sort(names)
-		s:Dropdown({ Text = "Theme", Options = names, Default = "Midnight", Callback = function(v) Library.SetTheme(Presets[v]) end })
+		s:Dropdown({ Text = "Theme", Options = names, Default = Presets.Zentynal and "Zentynal" or "Midnight", Callback = function(v) Library.SetTheme(Presets[v]) end })
 		s:Slider({ Text = "UI Scale", Min = 60, Max = 140, Default = 100, Format = "%d%%", Increment = 5, Callback = function(v) window:SetScale(v / 100) end })
 		s:Toggle({ Text = "Compact Sidebar", Default = not sideExpanded, Callback = function(v) setSidebar(not v, true) end })
 		s:Keybind({ Text = "Toggle UI Key", Default = self.ToggleKey, Changed = function(k) if k then window.ToggleKey = k end end })
@@ -1607,9 +1720,14 @@ function Library.KeySystem(o)
 	tween(shade, { BackgroundTransparency = 0.4 }, 0.3)
 	local card = mk("Frame", { BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(380, 0),
 		AutomaticSize = Enum.AutomaticSize.Y }, screen)
-	corner(card, 14)
+	corner(card, 16)
 	paint(card, { BackgroundColor3 = "panel" })
-	stroke(card, "strokeHi", 0)
+	shadeGrad(card, 0.14)
+	local cardRing = mk("UIStroke", { Thickness = 1.2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = Color3.new(1, 1, 1) }, card)
+	local ringGrad = gradient(cardRing, "accent", "accent2", 45, fadeSeq(0.1, 0.85, 0.1))
+	task.spawn(function()
+		while card.Parent do ringGrad.Rotation = (ringGrad.Rotation + 2) % 360 task.wait(0.03) end
+	end)
 	pad(card, 22, 22, 22, 22)
 	list(card, 12)
 	local vs = viewport()
@@ -1630,13 +1748,20 @@ function Library.KeySystem(o)
 	pad(input, 0, 0, 12, 12)
 	paint(input, { BackgroundColor3 = "panelAlt", TextColor3 = "text", PlaceholderColor3 = "textMute" })
 	local ist = stroke(input, "stroke", 0)
+	input.Focused:Connect(function() tween(ist, { Color = Theme.accent }, 0.12) end)
+	input.FocusLost:Connect(function() tween(ist, { Color = Theme.stroke }, 0.15) end)
 
 	local status = label(card, { Text = "", Font = Enum.Font.Gotham, TextSize = 12, Color = "textMute", Order = 4, Wrapped = true, Size = UDim2.new(1, 0, 0, 0), AutoSize = Enum.AutomaticSize.Y })
 
 	local function btn(text, keyBg, keyTx, order)
 		local b = mk("TextButton", { AutoButtonColor = false, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 38), Text = "", LayoutOrder = order }, card)
 		corner(b, 8)
-		paint(b, { BackgroundColor3 = keyBg })
+		if keyBg == "accent" then
+			b.BackgroundColor3 = Color3.new(1, 1, 1)
+			gradient(b, "accent", "accent2", 0)
+		else
+			paint(b, { BackgroundColor3 = keyBg })
+		end
 		local l = label(b, { Text = text, Font = Enum.Font.GothamBold, TextSize = 13, Size = UDim2.fromScale(1, 1), AlignX = Enum.TextXAlignment.Center, Color = keyTx })
 		return b, l
 	end

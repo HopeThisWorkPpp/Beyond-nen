@@ -1,5 +1,5 @@
 --[[
-	Zentynal Hub shell  v3
+	Zentynal Hub shell  v3.2
 	Shared by the loader and every game script so all of them look the same.
 
 	Usage (inside a game script):
@@ -27,7 +27,7 @@ local function isFn(x) return type(x) == "function" end
 local REPO = "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/"
 
 local Hub = {
-	Version = "3.1.0",
+	Version = "3.2.0",
 	REPO = REPO,
 	LIB_URL = REPO .. "ZentynalLib.lua",
 	GAMES_URL = REPO .. "games.json",
@@ -328,18 +328,26 @@ function Hub.GamesTab(window, opts)
 	hideColumns(page)
 	page.ScrollingEnabled = false
 
+	local isPremiumUser = string.lower(tostring((ENV.Zentynal and ENV.Zentynal.tier) or "free")) == "premium"
+	local hasPremium = false
+	for _, g in ipairs(games) do if g.premium then hasPremium = true end end
+
 	local root = mk("Frame", { Name = "ZentynalGames", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 380), ClipsDescendants = true }, page)
 	local function fit()
 		local h = page.AbsoluteSize.Y / pageScale(window) - 26
-		root.Size = UDim2.new(1, 0, 0, math.max(300, h))
+		root.Size = UDim2.new(1, 0, 0, math.max(320, h))
 	end
 	page:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	task.defer(fit)
 
+	local function discordInvite()
+		copy(Hub.DISCORD)
+		window:Notify({ Title = "Discord", Content = "Invite copied. Paste it in your browser to join.", Duration = 5 })
+	end
+
 	-- Header
 	text(root, { Text = "Supported Games", Size = 22, Font = Enum.Font.GothamBlack, Box = UDim2.new(1, -200, 0, 28) })
-	local count = #games
-	text(root, { Text = count .. (count == 1 and " game" or " games") .. "  ·  drag, scroll or use ← →", Size = 12, Color = "textMute", Pos = UDim2.fromOffset(0, 30), Box = UDim2.new(1, -200, 0, 16) })
+	local subtitle = text(root, { Text = "", Size = 12, Color = "textMute", Pos = UDim2.fromOffset(0, 30), Box = UDim2.new(1, -250, 0, 16), Truncate = true })
 	local hereWrap = mk("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 4), Size = UDim2.fromOffset(200, 22) }, root)
 	mk("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right }, hereWrap)
 
@@ -347,22 +355,60 @@ function Hub.GamesTab(window, opts)
 	for _, g in ipairs(games) do if tonumber(g.place_id) == game.PlaceId then supportedHere = true end end
 	pill(hereWrap, supportedHere and "Supported here" or "Not supported here", supportedHere and "good" or "warn")
 
+	-- Filter chips (All / Free / Premium), only shown when at least one game is premium
+	local filter = "All"
+	local rebuild -- defined further down
+	local chipRow = mk("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 30), Size = UDim2.fromOffset(240, 22) }, root)
+	mk("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, chipRow)
+	chipRow.Visible = hasPremium
+	local chips = {}
+	local function chip(name, order)
+		local b = mk("TextButton", { Text = name, Font = Enum.Font.GothamBold, TextSize = 11, AutoButtonColor = false, BorderSizePixel = 0,
+			Size = UDim2.fromOffset(0, 22), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = order }, chipRow)
+		corner(b, 11)
+		mk("UIPadding", { PaddingLeft = UDim.new(0, 11), PaddingRight = UDim.new(0, 11) }, b)
+		b.MouseButton1Click:Connect(function()
+			if filter ~= name then
+				filter = name
+				if rebuild then rebuild() end
+			end
+		end)
+		chips[name] = b
+	end
+	chip("All", 1)
+	chip("Free", 2)
+	chip("Premium", 3)
+	local function syncChips()
+		for name, b in pairs(chips) do
+			local on = name == filter
+			paint(b, {
+				BackgroundColor3 = on and (name == "Premium" and "warn" or "accent") or "panelAlt",
+				TextColor3 = on and "accentText" or "textDim",
+			})
+		end
+	end
+	local function matches(g)
+		if not tonumber(g.place_id) then return true end -- "more games soon" card shows in every list
+		if filter == "Premium" then return g.premium == true end
+		if filter == "Free" then return not g.premium end
+		return true
+	end
+
 	-- Stage
-	local stage = mk("Frame", { Name = "Stage", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 1, -56 - 112) }, root)
-	-- floor line for depth
+	local DETAIL_H = 120
+	local stage = mk("Frame", { Name = "Stage", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 1, -56 - DETAIL_H - 8) }, root)
 	local floor = mk("Frame", { BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.new(0.9, 0, 0, 1), BackgroundTransparency = 0.6 }, stage)
 	paint(floor, { BackgroundColor3 = "stroke" })
 	mk("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }, floor)
+	local empty = text(stage, { Text = "No games in this list yet.", Size = 14, Color = "textMute", Box = UDim2.fromScale(1, 1), AlignX = Enum.TextXAlignment.Center })
+	empty.Visible = false
 
 	local CARD_W, CARD_H = 210, 124
-	local cards = {}
+	local view, cards, dotList = {}, {}, {}
 	local current = 1
-	for i, g in ipairs(games) do
-		if tonumber(g.place_id) == game.PlaceId then current = i end
-	end
 
 	-- Detail panel
-	local detail = mk("Frame", { Name = "Detail", BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(0, 300, 0, 104) }, root)
+	local detail = mk("Frame", { Name = "Detail", BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(0, 380, 0, DETAIL_H) }, root)
 	corner(detail, 12)
 	paint(detail, { BackgroundColor3 = "panel" })
 	local dStroke = mk("UIStroke", { Thickness = 1, Transparency = 0.2 }, detail)
@@ -370,12 +416,14 @@ function Hub.GamesTab(window, opts)
 	local dBar = mk("Frame", { BorderSizePixel = 0, Position = UDim2.fromOffset(16, 12), Size = UDim2.fromOffset(24, 3) }, detail)
 	corner(dBar, 2)
 	paint(dBar, { BackgroundColor3 = "accent" })
-	local dTag = text(detail, { Text = "", Size = 10, Font = Enum.Font.GothamBold, Color = "textMute", Pos = UDim2.fromOffset(16, 20), Box = UDim2.new(1, -32, 0, 14), Truncate = true })
+	local dTag = text(detail, { Text = "", Size = 10, Font = Enum.Font.GothamBold, Color = "textMute", Pos = UDim2.fromOffset(16, 20), Box = UDim2.new(1, -90, 0, 14), Truncate = true })
+	local dCount = text(detail, { Text = "", Size = 10, Font = Enum.Font.GothamBold, Color = "textMute", Pos = UDim2.new(1, -76, 0, 20), Box = UDim2.fromOffset(60, 14), AlignX = Enum.TextXAlignment.Right })
 	local dName = text(detail, { Text = "", Size = 18, Font = Enum.Font.GothamBlack, Pos = UDim2.fromOffset(16, 34), Box = UDim2.new(1, -32, 0, 22), Truncate = true })
-	local pills = mk("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 60), Size = UDim2.new(1, -150, 0, 22) }, detail)
+	local dDesc = text(detail, { Text = "", Size = 12, Color = "textDim", Pos = UDim2.fromOffset(16, 57), Box = UDim2.new(1, -32, 0, 16), Truncate = true })
+	local pills = mk("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 84), Size = UDim2.new(1, -160, 0, 22) }, detail)
 	mk("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, pills)
-	local action, actionLbl = button(detail, { Text = "Open  →", Box = UDim2.fromOffset(118, 34), Pos = UDim2.new(1, -132, 1, -46) })
-	local hint = text(detail, { Text = "or press Enter", Size = 10, Color = "textMute", Pos = UDim2.new(1, -132, 1, -12), Box = UDim2.fromOffset(118, 10), AlignX = Enum.TextXAlignment.Center })
+	local action, actionLbl = button(detail, { Text = "Open  →", Box = UDim2.fromOffset(128, 34), Pos = UDim2.new(1, -142, 1, -48) })
+	local hint = text(detail, { Text = "or press Enter", Size = 10, Color = "textMute", Pos = UDim2.new(1, -142, 1, -13), Box = UDim2.fromOffset(128, 10), AlignX = Enum.TextXAlignment.Center })
 
 	-- Dots
 	local dots = mk("Frame", { BorderSizePixel = 0, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 0, 1, -8), Size = UDim2.fromOffset(0, 22), AutomaticSize = Enum.AutomaticSize.X }, root)
@@ -383,20 +431,17 @@ function Hub.GamesTab(window, opts)
 	paint(dots, { BackgroundColor3 = "panel" })
 	mk("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, dots)
 	mk("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }, dots)
-	local dotList = {}
 
 	local function actionFor(g)
 		local id = tonumber(g.place_id)
 		local status = string.lower(tostring(g.status or "online"))
 		if status ~= "online" or not id then
-			return "Join Discord", "get notified when it drops", function()
-				copy(Hub.DISCORD)
-				window:Notify({ Title = "Discord", Content = "Invite copied. Paste it in your browser to join.", Duration = 5 })
-			end
+			return "Join Discord", "get notified when it drops", discordInvite
 		end
-		if g.premium and string.lower(tostring((ENV.Zentynal and ENV.Zentynal.tier) or "free")) ~= "premium" then
-			return "Premium only", "needs a premium key", function()
-				window:Notify({ Title = "Premium required", Content = "This game needs a premium key. Buy one in the Discord (buy-premium).", Duration = 6 })
+		if g.premium and not isPremiumUser then
+			return "Get Premium", "needs a premium key", function()
+				copy(Hub.DISCORD)
+				window:Notify({ Title = "Premium required", Content = "This game needs a premium key. Discord invite copied: buy one in #buy-premium.", Duration = 6 })
 			end
 		end
 		if id == game.PlaceId then
@@ -415,15 +460,31 @@ function Hub.GamesTab(window, opts)
 
 	local currentAction
 	local function renderDetail()
-		local g = games[current]
-		if not g then return end
+		for _, c in ipairs(pills:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
+		local g = view[current]
+		if not g then
+			dTag.Text = string.upper(filter)
+			dName.Text = "Nothing here yet"
+			dDesc.Text = "Request the next game in the Discord."
+			dCount.Text = ""
+			paint(dBar, { BackgroundColor3 = "accent" })
+			paint(dStroke, { Color = "stroke" })
+			actionLbl.Text = "Join Discord"
+			hint.Text = "get notified when it drops"
+			currentAction = discordInvite
+			return
+		end
 		dTag.Text = string.upper(tostring(g.tag or g.name or ""))
 		dName.Text = tostring(g.name or "Unknown")
-		for _, c in ipairs(pills:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
+		dDesc.Text = tostring(g.description or "")
+		dCount.Text = current .. " / " .. #view
+		local premiumGame = g.premium == true
+		paint(dBar, { BackgroundColor3 = premiumGame and "warn" or "accent" })
+		paint(dStroke, { Color = premiumGame and "warn" or "stroke" })
 		local status = string.lower(tostring(g.status or "online"))
 		if status == "online" then pill(pills, "Online", "good", 1) else pill(pills, "Coming soon", "warn", 1) end
 		if tonumber(g.place_id) == game.PlaceId then pill(pills, "You're here", "accent", 2) end
-		if g.premium then pill(pills, "PREMIUM", "warn", 3) end
+		if premiumGame then pill(pills, isPremiumUser and "PREMIUM" or "PREMIUM · LOCKED", "warn", 3) end
 		local label, sub, fn = actionFor(g)
 		actionLbl.Text = label
 		hint.Text = sub
@@ -449,13 +510,16 @@ function Hub.GamesTab(window, opts)
 				tween(c.Scale, { Scale = scale }, 0.45)
 				tween(c.Shade, { BackgroundTransparency = shade }, 0.3)
 			end
-			paint(c.Stroke, { Color = ad == 0 and "accent" or "stroke" })
+			local selKey = c.Premium and "warn" or "accent"
+			paint(c.Stroke, { Color = ad == 0 and selKey or (c.Premium and "warn" or "stroke") })
+			c.Stroke.Transparency = (ad == 0 or not c.Premium) and 0 or 0.5
 			c.Stroke.Thickness = ad == 0 and 2 or 1
 			paint(c.Name, { TextColor3 = ad == 0 and "text" or "textMute" })
 		end
 		for i, d in ipairs(dotList) do
 			local on = i == current
-			paint(d, { BackgroundColor3 = on and "accent" or "strokeHi" })
+			local onKey = (view[i] and view[i].premium) and "warn" or "accent"
+			paint(d, { BackgroundColor3 = on and onKey or "strokeHi" })
 			if instant then d.Size = UDim2.fromOffset(on and 18 or 6, 6) else tween(d, { Size = UDim2.fromOffset(on and 18 or 6, 6) }, 0.25) end
 		end
 		renderDetail()
@@ -467,7 +531,7 @@ function Hub.GamesTab(window, opts)
 		layout(false)
 	end
 
-	for i, g in ipairs(games) do
+	local function makeCard(i, g)
 		local f = mk("TextButton", { Text = "", AutoButtonColor = false, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(CARD_W, CARD_H), Position = UDim2.fromScale(0.5, 0.5) }, stage)
 		corner(f, 12)
 		paint(f, { BackgroundColor3 = "panelAlt" })
@@ -476,12 +540,20 @@ function Hub.GamesTab(window, opts)
 		paint(s, { Color = "stroke" })
 		local img = mk("ImageLabel", { BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ScaleType = Enum.ScaleType.Crop, Image = "" }, f)
 		corner(img, 12)
-		local initial = text(f, { Text = string.sub(tostring(g.name or "?"), 1, 1), Size = 44, Font = Enum.Font.GothamBlack, Box = UDim2.fromScale(1, 1), AlignX = Enum.TextXAlignment.Center, Color = "accent" })
+		local initial = text(f, { Text = string.sub(tostring(g.name or "?"), 1, 1), Size = 44, Font = Enum.Font.GothamBlack, Box = UDim2.fromScale(1, 1), AlignX = Enum.TextXAlignment.Center, Color = g.premium and "warn" or "accent" })
 		if string.lower(tostring(g.status or "online")) ~= "online" and not g.place_id then initial.Text = "+" end
 		-- bottom fade so the title reads on any thumbnail
 		local fade = mk("Frame", { BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0.5), BackgroundColor3 = Color3.new(0, 0, 0) }, f)
 		corner(fade, 12)
 		mk("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(1, 0.25) }, fade)
+		-- premium badge in the top-right corner
+		if g.premium then
+			local badge = pill(f, isPremiumUser and "PREMIUM" or "PREMIUM · LOCKED", "warn")
+			badge.AnchorPoint = Vector2.new(1, 0)
+			badge.Position = UDim2.new(1, -8, 0, 8)
+			badge.BackgroundTransparency = 0.15
+			paint(badge, { BackgroundColor3 = "bg" })
+		end
 		local shade = mk("Frame", { BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1 }, f)
 		corner(shade, 12)
 		local name = text(f, { Text = tostring(g.name or ""), Size = 13, Font = Enum.Font.GothamBold, Pos = UDim2.new(0, 0, 1, 8), Box = UDim2.new(1, 0, 0, 16), AlignX = Enum.TextXAlignment.Center, Truncate = true })
@@ -489,7 +561,7 @@ function Hub.GamesTab(window, opts)
 		f.MouseButton1Click:Connect(function()
 			if current == i then if currentAction then task.spawn(currentAction) end else go(i) end
 		end)
-		cards[i] = { Frame = f, Scale = sc, Stroke = s, Shade = shade, Name = name }
+		cards[i] = { Frame = f, Scale = sc, Stroke = s, Shade = shade, Name = name, Premium = g.premium == true }
 
 		local d = mk("Frame", { BorderSizePixel = 0, Size = UDim2.fromOffset(6, 6), LayoutOrder = i }, dots)
 		corner(d, 3)
@@ -500,6 +572,7 @@ function Hub.GamesTab(window, opts)
 	end
 
 	-- Arrows
+	local arrows = {}
 	local function arrow(dir)
 		local b = mk("TextButton", { Text = dir < 0 and "‹" or "›", Font = Enum.Font.GothamBold, TextSize = 22, AutoButtonColor = false, BorderSizePixel = 0,
 			AnchorPoint = Vector2.new(dir < 0 and 0 or 1, 0.5), Position = UDim2.new(dir < 0 and 0 or 1, dir < 0 and 4 or -4, 0.5, -10), Size = UDim2.fromOffset(34, 34), ZIndex = 30 }, stage)
@@ -510,11 +583,31 @@ function Hub.GamesTab(window, opts)
 		b.MouseEnter:Connect(function() paint(b, { BackgroundColor3 = "accent", TextColor3 = "accentText" }) end)
 		b.MouseLeave:Connect(function() paint(b, { BackgroundColor3 = "panelAlt", TextColor3 = "text" }) end)
 		b.MouseButton1Click:Connect(function() go(current + dir) end)
-		b.Visible = #games > 1
+		table.insert(arrows, b)
 		return b
 	end
 	arrow(-1)
 	arrow(1)
+
+	-- (Re)build the carousel for the active filter
+	rebuild = function()
+		for _, c in ipairs(cards) do c.Frame:Destroy() end
+		for _, d in ipairs(dotList) do d:Destroy() end
+		view, cards, dotList = {}, {}, {}
+		for _, g in ipairs(games) do if matches(g) then table.insert(view, g) end end
+		current = 1
+		for i, g in ipairs(view) do if tonumber(g.place_id) == game.PlaceId then current = i end end
+		for i, g in ipairs(view) do makeCard(i, g) end
+		local n, prem = #view, 0
+		for _, g in ipairs(view) do if g.premium then prem += 1 end end
+		empty.Visible = n == 0
+		dots.Visible = n > 0
+		for _, a in ipairs(arrows) do a.Visible = n > 1 end
+		subtitle.Text = n .. (n == 1 and " game" or " games") .. ((prem > 0 and filter ~= "Premium") and ("  ·  " .. prem .. " premium") or "") .. "  ·  drag, scroll or use ← →"
+		syncChips()
+		layout(true)
+	end
+	rebuild()
 
 	-- Input: keys, wheel, drag/swipe
 	local function active() return page.Visible and window.Main and window.Main.Visible and window.Screen and window.Screen.Enabled ~= false end
@@ -545,6 +638,9 @@ function Hub.GamesTab(window, opts)
 
 	task.defer(function() layout(true) end)
 	tab.Go = go
+	tab.SetFilter = function(name)
+		if chips[name] and filter ~= name then filter = name rebuild() end
+	end
 	return tab
 end
 
