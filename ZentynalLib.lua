@@ -27,27 +27,28 @@ local RunService = game:GetService("RunService")
 local LocalPlayer = Players.LocalPlayer or Players.PlayerAdded:Wait()
 
 local LIB_NAME = "Zentynal"
-local VERSION = "3.0.0"
+local VERSION = "3.1.0"
 
 -- ═══════════════════════════════════════════════════════════════════════
 -- Theme (live re-paintable)
 -- ═══════════════════════════════════════════════════════════════════════
 local Theme = {
-	bg = Color3.fromRGB(11, 11, 15),
-	sidebar = Color3.fromRGB(15, 15, 20),
-	panel = Color3.fromRGB(20, 20, 27),
-	panelHi = Color3.fromRGB(28, 28, 37),
-	panelAlt = Color3.fromRGB(30, 30, 40),
-	tile = Color3.fromRGB(25, 25, 33),
-	stroke = Color3.fromRGB(38, 38, 50),
-	strokeHi = Color3.fromRGB(64, 64, 82),
-	text = Color3.fromRGB(236, 236, 242),
-	textDim = Color3.fromRGB(152, 152, 166),
-	textMute = Color3.fromRGB(102, 102, 116),
-	accent = Color3.fromRGB(139, 112, 255),
-	accent2 = Color3.fromRGB(236, 72, 153), -- second gradient stop
+	-- charcoal + pink (classic look)
+	bg = Color3.fromRGB(20, 20, 20),
+	sidebar = Color3.fromRGB(24, 23, 23),
+	panel = Color3.fromRGB(29, 28, 28),
+	panelHi = Color3.fromRGB(38, 36, 36),
+	panelAlt = Color3.fromRGB(42, 40, 40),
+	tile = Color3.fromRGB(34, 32, 32),
+	stroke = Color3.fromRGB(50, 46, 47),
+	strokeHi = Color3.fromRGB(78, 71, 73),
+	text = Color3.fromRGB(255, 248, 240),
+	textDim = Color3.fromRGB(155, 146, 143),
+	textMute = Color3.fromRGB(110, 103, 102),
+	accent = Color3.fromRGB(194, 50, 107),
+	accent2 = Color3.fromRGB(255, 112, 154), -- second gradient stop
 	accentText = Color3.fromRGB(255, 255, 255),
-	off = Color3.fromRGB(38, 38, 46),
+	off = Color3.fromRGB(54, 50, 51),
 	good = Color3.fromRGB(74, 222, 128),
 	warn = Color3.fromRGB(250, 204, 21),
 	bad = Color3.fromRGB(248, 113, 113),
@@ -160,6 +161,25 @@ local function list(parent, gap, horizontal)
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		FillDirection = horizontal and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical,
 	}, parent)
+end
+
+-- Height from the layout's content, measured in code.
+-- AutomaticSize mis-measures inside a UIScale (the window is scaled to fit,
+-- most on mobile), which made cards and columns overlap. AbsoluteContentSize
+-- is in screen pixels, so divide by the window scale to get layout units.
+local function fitY(frame, layout, extra, window)
+	local function apply()
+		local s = (window and window._uiScale and window._uiScale.Scale) or 1
+		if s < 0.01 then s = 1 end
+		local h = math.ceil(layout.AbsoluteContentSize.Y / s) + (extra or 0)
+		local cur = frame.Size
+		if cur.Y.Scale ~= 0 or cur.Y.Offset ~= h then
+			frame.Size = UDim2.new(cur.X.Scale, cur.X.Offset, 0, h)
+		end
+	end
+	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(apply)
+	apply()
+	return apply
 end
 
 -- Theme-aware two-stop gradient (repaints with SetTheme)
@@ -447,12 +467,12 @@ end
 local function createSection(window, tab, title, opts)
 	opts = opts or {}
 	local RH = window.Compact and 34 or 30
-	local card = mk("Frame", { Name = "Section_" .. tostring(title), BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y }, nil)
+	local card = mk("Frame", { Name = "Section_" .. tostring(title), BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 44) }, nil)
 	corner(card, 12)
 	paint(card, { BackgroundColor3 = "panel" })
 	shadeGrad(card, 0.14)
 	local cardStroke = stroke(card, "stroke", 0)
-	list(card, 0)
+	local cardList = list(card, 0)
 
 	local head = mk("TextButton", { Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 44), LayoutOrder = 0 }, card)
 	local ib = mk("Frame", { BorderSizePixel = 0, Size = UDim2.fromOffset(28, 28), Position = UDim2.fromOffset(12, 8), BackgroundColor3 = Color3.new(1, 1, 1) }, head)
@@ -469,9 +489,10 @@ local function createSection(window, tab, title, opts)
 	head.MouseEnter:Connect(function() tween(cardStroke, { Color = Theme.strokeHi }, 0.15) end)
 	head.MouseLeave:Connect(function() tween(cardStroke, { Color = Theme.stroke }, 0.2) end)
 
-	local body = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 1 }, card)
+	local body = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), LayoutOrder = 1 }, card)
 	pad(body, 10, 12, 12, 12)
-	list(body, 6)
+	fitY(body, list(body, 6), 22, window)
+	fitY(card, cardList, 0, window)
 
 	local collapsed = opts.Collapsed == true
 	local function applyCollapse(anim)
@@ -990,6 +1011,7 @@ function Library.CreateWindow(opts)
 	paint(main, { BackgroundColor3 = "bg" })
 	stroke(main, "stroke", 0)
 	local uiScale = mk("UIScale", { Scale = 1 }, main)
+	window._uiScale = uiScale
 	window.Main = main
 
 	-- soft drop shadow (sibling of main so ClipsDescendants doesn't cut it)
@@ -1026,9 +1048,16 @@ function Library.CreateWindow(opts)
 	local brandSub = label(brandBtn, { Text = "v" .. tostring(opts.Version or VERSION), Font = Enum.Font.Gotham, TextSize = 11, Color = "textMute", Position = UDim2.fromOffset(52, 29), Size = UDim2.new(1, -60, 0, 14), Truncate = true })
 
 	local nav = mk("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromOffset(0, 60), Size = UDim2.new(1, 0, 1, -122),
-		CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 0 }, sidebar)
+		CanvasSize = UDim2.new(), ScrollBarThickness = 0 }, sidebar)
 	pad(nav, 0, 8, 8, 8)
-	list(nav, 2)
+	local navList = list(nav, 2)
+	local function fitNav()
+		local s = uiScale.Scale
+		if s < 0.01 then s = 1 end
+		nav.CanvasSize = UDim2.fromOffset(0, math.ceil(navList.AbsoluteContentSize.Y / s) + 8)
+	end
+	navList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fitNav)
+	fitNav()
 
 	-- Profile footer
 	local foot = mk("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 62) }, sidebar)
@@ -1145,9 +1174,11 @@ function Library.CreateWindow(opts)
 	end
 
 	local function relayoutTab(tab)
-		local twoCol = (main.Size.X.Offset - sideW()) >= 540
+		-- phones get one full-width column, like the classic layout
+		local twoCol = (not window.Compact) and (main.Size.X.Offset - sideW()) >= 540
 		tab.Right.Visible = twoCol
-		tab.Left.Size = twoCol and UDim2.new(0.5, -5, 0, 0) or UDim2.new(1, 0, 0, 0)
+		local ly = tab.Left.Size.Y.Offset
+		tab.Left.Size = twoCol and UDim2.new(0.5, -5, 0, ly) or UDim2.new(1, 0, 0, ly)
 		local hL, hR = 0, 0
 		for i, s in ipairs(tab.Sections) do
 			local col
@@ -1157,7 +1188,7 @@ function Library.CreateWindow(opts)
 			else col = (hL <= hR) and tab.Left or tab.Right end
 			s.Instance.Parent = col
 			s.Instance.LayoutOrder = i
-			local h = s.Instance.AbsoluteSize.Y / math.max(window._scale, 0.01) + 10
+			local h = s.Instance.Size.Y.Offset + 10
 			if col == tab.Left then hL += h else hR += h end
 		end
 	end
@@ -1389,10 +1420,12 @@ function Library.CreateWindow(opts)
 		for _, t in ipairs(self.Tabs) do
 			local sel = t == tab
 			t.Page.Visible = sel
-			tween(t.Button, { BackgroundTransparency = sel and 0.3 or 1 }, 0.15)
-			tween(t._bar, { Size = UDim2.fromOffset(3, sel and 18 or 0) }, 0.18)
+			tween(t.Button, { BackgroundTransparency = sel and 0.15 or 1 }, 0.15)
+			tween(t._stroke, { Transparency = sel and 0.35 or 1 }, 0.15)
+			tween(t._bar, { Size = UDim2.fromOffset(3, sel and 20 or 0) }, 0.18)
 			tween(t._glow, { BackgroundTransparency = sel and 0 or 1 }, 0.18)
-			paintIcon(t._icon, t.Icon, sel and "accent" or "textDim")
+			tween(t._tile, { BackgroundTransparency = sel and 0 or 1 }, 0.18)
+			paintIcon(t._icon, t.Icon, sel and "accentText" or "textDim")
 			paint(t._label, { TextColor3 = sel and "text" or "textDim" })
 			t._label.Font = sel and Enum.Font.GothamBold or Enum.Font.GothamMedium
 		end
@@ -1412,35 +1445,78 @@ function Library.CreateWindow(opts)
 		tabOrder += 1
 		local tab = { Name = tostring(name), Icon = icon or name, Group = gname, Sections = {} }
 
-		local b = mk("TextButton", { Text = "", AutoButtonColor = false, BorderSizePixel = 0, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, compact and 38 or 34),
+		-- Tab button: icon tile that fills with the accent when selected,
+		-- outline + soft glow on the active tab, hover tint, press shrink.
+		local b = mk("TextButton", { Text = "", AutoButtonColor = false, BorderSizePixel = 0, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, compact and 40 or 36),
 			LayoutOrder = g.Order + g.Count }, nav)
-		corner(b, 8)
+		corner(b, 10)
 		paint(b, { BackgroundColor3 = "panelHi" })
+		tab._stroke = stroke(b, "strokeHi", 1, 1) -- hidden until selected
+		local press = mk("UIScale", { Scale = 1 }, b)
 		tab._glow = mk("Frame", { BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1 }, b)
-		corner(tab._glow, 8)
-		gradient(tab._glow, "accent", "accent2", 0, fadeSeq(0.78, 1))
-		tab._bar = mk("Frame", { BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.fromOffset(3, 0), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 2 }, b)
+		corner(tab._glow, 10)
+		gradient(tab._glow, "accent", "accent2", 0, fadeSeq(0.72, 1))
+		tab._bar = mk("Frame", { BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, -8, 0.5, 0), Size = UDim2.fromOffset(3, 0), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 2 }, b)
 		corner(tab._bar, 2)
 		gradient(tab._bar, "accent", "accent2", 90)
-		tab._icon = iconBox(b, tab.Icon, "textDim")
-		tab._icon.Position = UDim2.new(0, 8, 0.5, -12)
-		tab._label = label(b, { Text = tab.Name, TextSize = 13, Color = "textDim", Position = UDim2.fromOffset(40, 0), Size = UDim2.new(1, -44, 1, 0), Truncate = true })
+		tab._tile = mk("Frame", { BorderSizePixel = 0, Size = UDim2.fromOffset(28, 28), Position = UDim2.new(0, 6, 0.5, -14), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, ZIndex = 2 }, b)
+		corner(tab._tile, 8)
+		gradient(tab._tile, "accent", "accent2", 45)
+		tab._icon = iconBox(tab._tile, tab.Icon, "textDim", 20)
+		tab._icon.AnchorPoint = Vector2.new(0.5, 0.5)
+		tab._icon.Position = UDim2.fromScale(0.5, 0.5)
+		tab._label = label(b, { Text = tab.Name, TextSize = 13, Color = "textDim", Position = UDim2.fromOffset(42, 0), Size = UDim2.new(1, -48, 1, 0), Truncate = true })
+		tab._label.ZIndex = 2
 		tab._label.Visible = sideExpanded
 		tab.Button = b
-		b.MouseEnter:Connect(function() if self.Current ~= tab then tween(b, { BackgroundTransparency = 0.5 }, 0.12) end end)
-		b.MouseLeave:Connect(function() if self.Current ~= tab then tween(b, { BackgroundTransparency = 1 }, 0.15) end end)
+		b.MouseEnter:Connect(function()
+			if self.Current ~= tab then
+				tween(b, { BackgroundTransparency = 0.55 }, 0.12)
+				paint(tab._label, { TextColor3 = "text" })
+			end
+		end)
+		b.MouseLeave:Connect(function()
+			tween(press, { Scale = 1 }, 0.12)
+			if self.Current ~= tab then
+				tween(b, { BackgroundTransparency = 1 }, 0.15)
+				paint(tab._label, { TextColor3 = "textDim" })
+			end
+		end)
+		b.MouseButton1Down:Connect(function() tween(press, { Scale = 0.96 }, 0.08) end)
+		b.MouseButton1Up:Connect(function() tween(press, { Scale = 1 }, 0.14, Enum.EasingStyle.Back) end)
 		b.MouseButton1Click:Connect(function() self:SelectTab(tab) end)
 
 		local page = mk("ScrollingFrame", { Name = "Page_" .. tab.Name, BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), Visible = false,
-			CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 3, ScrollingDirection = Enum.ScrollingDirection.Y }, pages)
+			CanvasSize = UDim2.new(), ScrollBarThickness = 3, ScrollingDirection = Enum.ScrollingDirection.Y }, pages)
 		paint(page, { ScrollBarImageColor3 = "strokeHi" })
 		pad(page, 12, 14, 12, 12)
-		local cols = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y }, page)
+		local cols = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0) }, page)
 		local cl = list(cols, 10, true)
 		cl.VerticalAlignment = Enum.VerticalAlignment.Top
-		tab.Left = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.new(0.5, -5, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 1 }, cols)
-		tab.Right = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.new(0.5, -5, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 2 }, cols)
-		list(tab.Left, 10) list(tab.Right, 10)
+		tab.Left = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.new(0.5, -5, 0, 0), LayoutOrder = 1 }, cols)
+		tab.Right = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.new(0.5, -5, 0, 0), LayoutOrder = 2 }, cols)
+		fitY(tab.Left, list(tab.Left, 10), 0, window)
+		fitY(tab.Right, list(tab.Right, 10), 0, window)
+		fitY(cols, cl, 0, window)
+		-- scroll height = card columns, or anything a script stacks directly on the page (taller wins)
+		local function fitPage()
+			local h = cols.Size.Y.Offset
+			local pl = page:FindFirstChildOfClass("UIListLayout")
+			if pl then
+				local s = uiScale.Scale
+				if s < 0.01 then s = 1 end
+				h = math.max(h, math.ceil(pl.AbsoluteContentSize.Y / s))
+			end
+			page.CanvasSize = UDim2.fromOffset(0, h + 26)
+		end
+		cols:GetPropertyChangedSignal("Size"):Connect(fitPage)
+		page.ChildAdded:Connect(function(c)
+			if c:IsA("UIListLayout") then
+				c:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fitPage)
+				task.defer(fitPage)
+			end
+		end)
+		fitPage()
 		tab.Page = page
 
 		function tab:Section(title, so)
