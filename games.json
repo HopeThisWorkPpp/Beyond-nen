@@ -19,11 +19,32 @@
     {
       "name": "Practical Basketball",
       "place_id": 124235162470177,
-      "place_ids": [124235162470177, 115491614485922, 85576197307056, 119587547774646],
+      "place_ids": [
+        124235162470177,
+        115491614485922,
+        85576197307056,
+        119587547774646
+      ],
       "script": "games/PracticalBasketball.lua",
       "premium": true,
       "status": "online",
       "description": "Premium game. Auto play, perfect timing, auto shoot, defense, badge farm and more."
+    },
+    {
+      "name": "The Forge",
+      "place_id": 76558904092080,
+      "place_ids": [
+        76558904092080,
+        129009554587176,
+        131884594917121,
+        74414241680540,
+        77021753415709,
+        84980181568016
+      ],
+      "script": "games/TheForge.lua",
+      "premium": false,
+      "status": "online",
+      "description": "Auto mine, ore ESP, auto forge with minigames, mob farm, kill aura and more. Logic by ssn303."
     },
     {
       "name": "More games soon",
