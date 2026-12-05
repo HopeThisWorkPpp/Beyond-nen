@@ -2,10 +2,9 @@
 -- Usage: loadstring(game:HttpGet("https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/loader.lua"))()
 -- Flow: key screen -> server checks key + device -> server returns the game script if the game is supported -> run it.
 --
--- CHANGED vs. original: premium games no longer load from games/*.lua on
--- GitHub. checkPremium now calls premium-key-check with POST (key/hwid off
--- the URL), and if it returns a session_token, that token is exchanged with
--- get-premium-script for the actual source. Free games are untouched.
+-- Premium games load from the premium API (session_token -> get-premium-script).
+-- Free keys: the device id is sent only in POST bodies. The Get Key link holds a
+-- one-time ticket from POST /start, never the device id.
 
 local HttpService = game:GetService("HttpService")
 local ENV = (type(getgenv) == "function" and getgenv()) or _G
@@ -31,8 +30,8 @@ local function httpGet(url)
 	return nil
 end
 
--- JSON POST helper, used for the two premium calls so key/hwid don't ride in
--- a URL (and don't end up in server logs as plain query params).
+-- JSON POST helper, used for every call that carries a key or device id so
+-- they never ride in a URL.
 local function httpPostJson(url, bodyTable)
 	local payload = HttpService:JSONEncode(bodyTable)
 	local req = (isFn(request) and request) or (isFn(http_request) and http_request) or (syn and isFn(syn.request) and syn.request)
@@ -54,8 +53,11 @@ local function httpPostJson(url, bodyTable)
 	return nil
 end
 
-local function urlEncode(s)
-	return HttpService:UrlEncode(tostring(s or ""))
+local function decode(body)
+	if type(body) ~= "string" then return nil end
+	local ok, data = pcall(function() return HttpService:JSONDecode(body) end)
+	if ok and type(data) == "table" then return data end
+	return nil
 end
 
 -- Device id: stable per executor install
@@ -95,9 +97,8 @@ local premiumMsg
 -- games.json entry for the current place (script path + premium flag)
 local gameEntry
 do
-	local body = httpGet(REPO .. "games.json?t=" .. tostring(math.floor(os.time() / 60)))
-	local ok, data = pcall(function() return HttpService:JSONDecode(body or "") end)
-	if ok and type(data) == "table" and type(data.games) == "table" then
+	local data = decode(httpGet(REPO .. "games.json?t=" .. tostring(math.floor(os.time() / 60))))
+	if data and type(data.games) == "table" then
 		for _, g in ipairs(data.games) do
 			local hit = tonumber(g.place_id) == game.PlaceId
 			if not hit and type(g.place_ids) == "table" then
@@ -121,13 +122,13 @@ local TERMINAL = {
 local function checkPremium(key)
 	if not HWID then return nil, "no_hwid" end
 
-	local body, status = httpPostJson(PREMIUM_API, { key = key, hwid = HWID, place_id = tostring(game.PlaceId) })
+	local body = httpPostJson(PREMIUM_API, { key = key, hwid = HWID, place_id = tostring(game.PlaceId) })
 	if not body then return nil, "unreachable" end
-	local ok, data = pcall(function() return HttpService:JSONDecode(body) end)
-	if not ok or type(data) ~= "table" then return nil, "bad_reply" end
+	local data = decode(body)
+	if not data then return nil, "bad_reply" end
 
 	if not data.valid then
-		return false, tostring(data.error or "invalid_key")
+		return false, tostring(data.reason or data.error or "invalid_key")
 	end
 
 	accepted = true
@@ -147,6 +148,11 @@ local function checkPremium(key)
 				premiumMsg = "Couldn't load the script (" .. tostring(code or ("http_" .. tostring(scriptStatus))) .. "). Re-run the loader to retry."
 			end
 		end
+	elseif gameEntry and gameEntry.premium then
+		-- Key is valid but the server gave no session: show a retry message, not "unsupported".
+		premiumLocked = true
+		premiumTransient = true
+		premiumMsg = "Couldn't start a premium session. Re-run the loader to retry."
 	end
 
 	-- Premium key on a FREE game: the premium server only knows premium games,
@@ -165,17 +171,19 @@ local function checkPremium(key)
 	return true, premiumMsg or "Premium key valid. This game isn't supported yet."
 end
 
+-- Free key check. POST keeps the key and device id out of the URL.
+local function freeCheck(key)
+	return decode((httpPostJson(API .. "/check", { key = key, hwid = HWID, place_id = tostring(game.PlaceId) })))
+end
+
 local function checkKey(key)
 	local pOk, pMsg = checkPremium(key)
 	if pOk then return true, pMsg end
 	if pMsg and TERMINAL[pMsg] then return false, TERMINAL[pMsg] end
 
 	if not HWID then return false, "Could not get a device id for this executor." end
-	local url = API .. "/check?key=" .. urlEncode(key) .. "&hwid=" .. urlEncode(HWID) .. "&place_id=" .. urlEncode(game.PlaceId)
-	local body = httpGet(url)
-	if not body then return false, "Could not reach the key server. Try again." end
-	local ok, data = pcall(function() return HttpService:JSONDecode(body) end)
-	if not ok or type(data) ~= "table" then return false, "Key server sent a bad reply." end
+	local data = freeCheck(key)
+	if not data then return false, "Could not reach the key server. Try again." end
 	if data.ok then
 		accepted, info = true, data
 		if gameEntry and gameEntry.premium then
@@ -192,12 +200,27 @@ local function checkKey(key)
 	return false, tostring(data.reason or "Invalid key.")
 end
 
+-- Get Key link: asks the key server for a one-time ticket the first time the
+-- user taps Get Key. The link only contains that ticket, never the device id.
+local keyTicket
+local function getKeyUrl()
+	if not HWID then return nil end
+	if not keyTicket then
+		local data = decode((httpPostJson(API .. "/start", { hwid = HWID })))
+		if data and data.ok and type(data.ticket) == "string" and data.ticket:match("^[a-z0-9]+$") then
+			keyTicket = data.ticket
+		end
+	end
+	if not keyTicket then return nil end
+	return GETKEY .. "?t=" .. keyTicket
+end
+
 lib.KeySystem({
 	Title = "Zentynal Hub",
 	Subtitle = "Key System",
 	Discord = DISCORD,
 	SaveFile = "Zentynal/key.txt",
-	GetKeyUrl = GETKEY .. "?hwid=" .. urlEncode(HWID or ""),
+	GetKeyUrl = getKeyUrl,
 	Validate = checkKey,
 })
 
