@@ -365,6 +365,14 @@ local function checkKey(key)
 			gameScript = data.script
 			return true, "Key valid (" .. tostring(data.tier or "free") .. "). Loading " .. tostring(data.game or "script") .. "..."
 		end
+		-- Free game the key server doesn't know yet: load it from games.json / the repo.
+		if gameEntry and not gameEntry.premium and type(gameEntry.script) == "string" then
+			local src = httpGet(REPO .. gameEntry.script .. "?t=" .. tostring(math.floor(os.time() / 60))) or httpGet(REPO .. gameEntry.script)
+			if type(src) == "string" and #src > 0 and not src:find("^404") then
+				gameScript = src
+				return true, "Key valid (" .. tostring(data.tier or "free") .. "). Loading " .. tostring(gameEntry.name) .. "..."
+			end
+		end
 		return true, "Key valid (" .. tostring(data.tier or "free") .. "). This game isn't supported yet."
 	end
 	return false, tostring(data.reason or "Invalid key.")
