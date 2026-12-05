@@ -24,7 +24,9 @@ local LocalPlayer = Players.LocalPlayer or Players.PlayerAdded:Wait()
 local ENV = (type(getgenv) == "function" and getgenv()) or _G
 local function isFn(x) return type(x) == "function" end
 
-local REPO = "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/"
+-- getgenv().ZentynalRepo lets a tester point the hub at a branch; normal users never set it
+local REPO = (type(ENV.ZentynalRepo) == "string" and ENV.ZentynalRepo ~= "" and ENV.ZentynalRepo)
+	or "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/"
 
 local Hub = {
 	Version = "3.2.0",
@@ -35,22 +37,23 @@ local Hub = {
 	DISCORD = "https://discord.gg/8nsm67njG",
 }
 
--- Navy + cyan palette (matches the Script Universe look)
+-- Charcoal + pink palette (classic look)
 Hub.Theme = {
-	bg = Color3.fromRGB(9, 13, 21),
-	sidebar = Color3.fromRGB(11, 16, 26),
-	panel = Color3.fromRGB(15, 21, 33),
-	panelHi = Color3.fromRGB(21, 29, 45),
-	panelAlt = Color3.fromRGB(25, 34, 52),
-	tile = Color3.fromRGB(19, 27, 42),
-	stroke = Color3.fromRGB(32, 44, 64),
-	strokeHi = Color3.fromRGB(54, 72, 100),
-	text = Color3.fromRGB(236, 243, 250),
-	textDim = Color3.fromRGB(150, 166, 188),
-	textMute = Color3.fromRGB(94, 110, 132),
-	accent = Color3.fromRGB(34, 211, 238),
-	accentText = Color3.fromRGB(5, 20, 28),
-	off = Color3.fromRGB(30, 41, 60),
+	bg = Color3.fromRGB(20, 20, 20),
+	sidebar = Color3.fromRGB(24, 23, 23),
+	panel = Color3.fromRGB(29, 28, 28),
+	panelHi = Color3.fromRGB(38, 36, 36),
+	panelAlt = Color3.fromRGB(42, 40, 40),
+	tile = Color3.fromRGB(34, 32, 32),
+	stroke = Color3.fromRGB(50, 46, 47),
+	strokeHi = Color3.fromRGB(78, 71, 73),
+	text = Color3.fromRGB(255, 248, 240),
+	textDim = Color3.fromRGB(155, 146, 143),
+	textMute = Color3.fromRGB(110, 103, 102),
+	accent = Color3.fromRGB(194, 50, 107),
+	accent2 = Color3.fromRGB(255, 112, 154),
+	accentText = Color3.fromRGB(255, 255, 255),
+	off = Color3.fromRGB(54, 50, 51),
 	good = Color3.fromRGB(52, 211, 153),
 	warn = Color3.fromRGB(251, 191, 36),
 	bad = Color3.fromRGB(248, 113, 113),
@@ -212,7 +215,10 @@ function Hub.UseLib(lib)
 	Hub.lib = lib
 	THEME = lib.Theme
 	if lib.Presets then
-		lib.Presets.Zentynal = { accent = Hub.Theme.accent, accentText = Hub.Theme.accentText }
+		-- full palette, so picking "Zentynal" after another preset restores everything
+		local full = {}
+		for k, v in pairs(Hub.Theme) do full[k] = v end
+		lib.Presets.Zentynal = full
 	end
 	lib.SetTheme(Hub.Theme)
 	watchTheme()
@@ -261,7 +267,7 @@ function Hub.Polish(window)
 	if not main then return end
 	mk("UIGradient", {
 		Rotation = 90,
-		Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(196, 210, 232)),
+		Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(214, 206, 208)),
 	}, main)
 	local glow = mk("Frame", { Name = "ZentynalGlow", BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 2), ZIndex = 20 }, main)
 	paint(glow, { BackgroundColor3 = "accent" })
