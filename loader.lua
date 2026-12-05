@@ -149,6 +149,18 @@ local function checkPremium(key)
 		end
 	end
 
+	-- Premium key on a FREE game: the premium server only knows premium games,
+	-- so load the free game's script straight from games.json / the repo.
+	if not gameScript and gameEntry and not gameEntry.premium and type(gameEntry.script) == "string" then
+		local src = httpGet(REPO .. gameEntry.script .. "?t=" .. tostring(math.floor(os.time() / 60))) or httpGet(REPO .. gameEntry.script)
+		if src and #src > 0 then
+			gameScript = src
+			premiumLocked = false
+			premiumTransient = false
+			premiumMsg = nil
+		end
+	end
+
 	if gameScript then return true, "Premium key valid. Loading " .. tostring(info.game or "script") .. "..." end
 	return true, premiumMsg or "Premium key valid. This game isn't supported yet."
 end
