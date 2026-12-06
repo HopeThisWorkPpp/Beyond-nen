@@ -133,23 +133,19 @@ do
         pcall(debug.sethook, sentinelHook, "c")
     end
 
-    -- LAYER 3 — loadstring / pcall native check
+    -- LAYER 3 — pcall native check (report only, never kicks)
+    -- loadstring is not checked: many executors implement it in Lua, and
+    -- isexecutorclosure() is always true for executor-provided functions, so
+    -- that check flagged every normal user. Only iscclosure is trusted here,
+    -- and a hit only sends a report for manual review.
     local function checkNativeFn(fn, name)
-        if not fn then return end
-        local isNative = false
-        if isFn(iscclosure) then
-            local ok, v = pcall(iscclosure, fn) ; if ok then isNative = v end
-        elseif isFn(isexecutorclosure) then
-            local ok, v = pcall(isexecutorclosure, fn) ; if ok then isNative = not v end
-        else
-            return
-        end
-        if not isNative then
-            nuke(name .. " appears to be monkeypatched")
+        if not fn or not isFn(iscclosure) then return end
+        local ok, isNative = pcall(iscclosure, fn)
+        if ok and isNative == false then
+            report(name .. " appears to be monkeypatched (report only)")
         end
     end
-    checkNativeFn(pcall,      "pcall")
-    checkNativeFn(loadstring, "loadstring")
+    checkNativeFn(pcall, "pcall")
 
     -- LAYER 4 — Heartbeat (every 4s)
     -- If something swaps out a guarded dump function, re-wrap the new one so
