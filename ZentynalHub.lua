@@ -1,5 +1,5 @@
 --[[
-	Zentynal Hub shell  v3.2
+	Zentynal Hub shell  v3.3
 	Shared by the loader and every game script so all of them look the same.
 
 	Usage (inside a game script):
@@ -10,7 +10,8 @@
 		...
 		local tSet = Hub.AddSettings(window)              -- always last; add your own sections to it
 
-	Sidebar order: Home, Info, Games | <game tabs> | Settings
+	Sidebar order: Home, Info, Games, Changelog | <game tabs> | Settings
+	Repo files: games.json (game list), changelog.json (Changelog tab)
 ]]
 
 local Players = game:GetService("Players")
@@ -29,10 +30,11 @@ local REPO = (type(ENV.ZentynalRepo) == "string" and ENV.ZentynalRepo ~= "" and 
 	or "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/"
 
 local Hub = {
-	Version = "3.2.0",
+	Version = "3.3.0",
 	REPO = REPO,
 	LIB_URL = REPO .. "ZentynalLib.lua",
 	GAMES_URL = REPO .. "games.json",
+	CHANGELOG_URL = REPO .. "changelog.json",
 	LOADER_URL = REPO .. "loader.lua",
 	DISCORD = "https://discord.gg/8nsm67njG",
 }
@@ -222,6 +224,7 @@ function Hub.UseLib(lib)
 		lib.Presets.Zentynal = full
 	end
 	lib.SetTheme(Hub.Theme)
+	pcall(Hub.ApplySavedTheme)
 	watchTheme()
 	return lib
 end
@@ -237,6 +240,48 @@ function Hub.LoadGames()
 	if type(list) ~= "table" or #list == 0 then list = DEFAULT_GAMES end
 	Hub._games = list
 	return list
+end
+
+-- "2026-12-05" style dates from games.json / changelog.json
+local function isoDay(s)
+	local y, m, d = tostring(s or ""):match("^(%d%d%d%d)%-(%d%d)%-(%d%d)")
+	if not y then return nil end
+	return tonumber(y), tonumber(m), tonumber(d)
+end
+local function fmtDay(s)
+	local y, m, d = isoDay(s)
+	if not y then return nil end
+	local ok, r = pcall(function() return DateTime.fromUniversalTime(y, m, d):FormatUniversalTime("ll", "en-us") end)
+	return ok and r or string.format("%04d-%02d-%02d", y, m, d)
+end
+local function daysAgo(s)
+	local y, m, d = isoDay(s)
+	if not y then return nil end
+	local ok, dt = pcall(function() return DateTime.fromUniversalTime(y, m, d) end)
+	if not ok or not dt then return nil end
+	return math.max(0, math.floor((os.time() - dt.UnixTimestamp) / 86400))
+end
+local function updatedText(s)
+	local n = daysAgo(s)
+	if not n then return nil end
+	if n == 0 then return "updated today" end
+	if n == 1 then return "updated yesterday" end
+	if n < 14 then return "updated " .. n .. "d ago" end
+	return "updated " .. fmtDay(s)
+end
+Hub.FormatDay = fmtDay
+
+-- games.json "status" values -> label, colour, button hint
+local STATUS = {
+	online = { "Online", "good" },
+	maintenance = { "Maintenance", "warn", "being fixed, updates in Discord" },
+	patched = { "Patched", "bad", "being fixed, updates in Discord" },
+	down = { "Down", "bad", "being fixed, updates in Discord" },
+	soon = { "Coming soon", "warn", "get notified when it drops" },
+}
+local function statusOf(g)
+	local s = string.lower(tostring(g.status or "online"))
+	return STATUS[s] or STATUS.soon, s
 end
 
 local thumbCache = {}
@@ -441,9 +486,9 @@ function Hub.GamesTab(window, opts)
 
 	local function actionFor(g)
 		local id = tonumber(g.place_id)
-		local status = string.lower(tostring(g.status or "online"))
+		local st, status = statusOf(g)
 		if status ~= "online" or not id then
-			return "Join Discord", "get notified when it drops", discordInvite
+			return "Join Discord", st[3] or "get notified when it drops", discordInvite
 		end
 		if g.premium and not isPremiumUser then
 			return "Get Premium", "needs a premium key", function()
@@ -481,15 +526,19 @@ function Hub.GamesTab(window, opts)
 			currentAction = discordInvite
 			return
 		end
-		dTag.Text = string.upper(tostring(g.tag or g.name or ""))
+		local tagBits = { string.upper(tostring(g.tag or g.name or "")) }
+		if g.version then table.insert(tagBits, "V" .. tostring(g.version)) end
+		local upd = updatedText(g.updated)
+		if upd then table.insert(tagBits, string.upper(upd)) end
+		dTag.Text = table.concat(tagBits, "  ·  ")
 		dName.Text = tostring(g.name or "Unknown")
 		dDesc.Text = tostring(g.description or "")
 		dCount.Text = current .. " / " .. #view
 		local premiumGame = g.premium == true
 		paint(dBar, { BackgroundColor3 = premiumGame and "warn" or "accent" })
 		paint(dStroke, { Color = premiumGame and "warn" or "stroke" })
-		local status = string.lower(tostring(g.status or "online"))
-		if status == "online" then pill(pills, "Online", "good", 1) else pill(pills, "Coming soon", "warn", 1) end
+		local st = statusOf(g)
+		pill(pills, st[1], st[2], 1)
 		if tonumber(g.place_id) == game.PlaceId then pill(pills, "You're here", "accent", 2) end
 		if premiumGame then pill(pills, isPremiumUser and "PREMIUM" or "PREMIUM · LOCKED", "warn", 3) end
 		local label, sub, fn = actionFor(g)
@@ -560,6 +609,21 @@ function Hub.GamesTab(window, opts)
 			badge.Position = UDim2.new(1, -8, 0, 8)
 			badge.BackgroundTransparency = 0.15
 			paint(badge, { BackgroundColor3 = "bg" })
+		end
+		-- status / fresh-update badge in the top-left corner
+		local st, status = statusOf(g)
+		local ago = daysAgo(g.updated)
+		local leftLabel, leftKey
+		if tonumber(g.place_id) and status ~= "online" then
+			leftLabel, leftKey = string.upper(st[1]), st[2]
+		elseif tonumber(g.place_id) and ago and ago <= 3 then
+			leftLabel, leftKey = "UPDATED", "good"
+		end
+		if leftLabel then
+			local lb = pill(f, leftLabel, leftKey)
+			lb.Position = UDim2.fromOffset(8, 8)
+			lb.BackgroundTransparency = 0.15
+			paint(lb, { BackgroundColor3 = "bg" })
 		end
 		local shade = mk("Frame", { BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1 }, f)
 		corner(shade, 12)
@@ -652,6 +716,59 @@ function Hub.GamesTab(window, opts)
 end
 
 -- ═══════════════════════════════════════════════════════════════════════
+-- Changelog tab (reads changelog.json from the repo)
+-- ═══════════════════════════════════════════════════════════════════════
+function Hub.LoadChangelog()
+	if Hub._changelog then return Hub._changelog end
+	local list
+	local body = Hub.HttpGet(bust(Hub.CHANGELOG_URL))
+	if body then
+		local ok, data = pcall(function() return HttpService:JSONDecode(body) end)
+		if ok and type(data) == "table" then list = data.entries or data end
+	end
+	if type(list) ~= "table" then list = {} end
+	table.sort(list, function(a, b) return tostring(a.date or "") > tostring(b.date or "") end)
+	Hub._changelog = list
+	return list
+end
+
+function Hub.ChangelogTab(window)
+	local entries = Hub.LoadChangelog()
+	local tab = window:AddTab("Changelog", "Changelog")
+	if #entries == 0 then
+		local s = tab:Section("Changelog", "Left")
+		s:Label("Could not load the changelog right now. Updates are also posted in the Discord.")
+		return tab
+	end
+	local p = Hub.LoadProfile()
+	local seen = tostring(p.seenChangelog or "")
+	local newest = tostring(entries[1].date or "")
+	local unseen = 0
+	for _, e in ipairs(entries) do if tostring(e.date or "") > seen then unseen += 1 end end
+	if unseen > 0 and tab.SetBadge then pcall(function() tab:SetBadge(unseen > 9 and "9+" or unseen) end) end
+	local function markSeen()
+		if unseen == 0 then return end
+		unseen = 0
+		p.seenChangelog = newest
+		Hub.SaveProfile()
+		if tab.SetBadge then pcall(function() tab:SetBadge(nil) end) end
+	end
+	if tab.Button then tab.Button.MouseButton1Click:Connect(markSeen) end
+
+	for i, e in ipairs(entries) do
+		if i > 20 then break end
+		local isNew = tostring(e.date or "") > seen
+		local title = (fmtDay(e.date) or "Update") .. "  ·  " .. tostring(e.title or "Update") .. (isNew and "  (new)" or "")
+		local s = tab:Section(title, (i % 2 == 1) and "Left" or "Right")
+		if e.game then s:Label(string.upper(tostring(e.game)), "accent") end
+		for _, item in ipairs(type(e.items) == "table" and e.items or {}) do
+			s:Label("• " .. tostring(item))
+		end
+	end
+	return tab
+end
+
+-- ═══════════════════════════════════════════════════════════════════════
 -- Zentynal profile (saved on this device only)
 -- ═══════════════════════════════════════════════════════════════════════
 local PROFILE_DIR, PROFILE_FILE = "Zentynal", "Zentynal/profile.json"
@@ -715,6 +832,72 @@ function Hub.SetMask(v)
 	p.mask = v
 	Hub.SaveProfile()
 	refreshNames()
+end
+
+-- Theme, accent colour and UI scale (saved in the profile on this device)
+local function toRGB(c) return { math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5), math.floor(c.B * 255 + 0.5) } end
+local function fromRGB(t)
+	if type(t) == "table" and tonumber(t[1]) and tonumber(t[2]) and tonumber(t[3]) then
+		return Color3.fromRGB(math.clamp(t[1], 0, 255), math.clamp(t[2], 0, 255), math.clamp(t[3], 0, 255))
+	end
+end
+-- dark text on light accents so buttons stay readable
+local function textOn(c)
+	return (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) > 0.62 and Color3.fromRGB(14, 14, 18) or Color3.fromRGB(255, 255, 255)
+end
+
+function Hub.ApplySavedTheme()
+	local lib = Hub.lib
+	if not lib then return end
+	local p = Hub.LoadProfile()
+	local presets = lib.Presets or {}
+	if type(p.theme) == "string" and p.theme ~= "Zentynal" and presets[p.theme] then
+		if presets.Zentynal then lib.SetTheme(presets.Zentynal) end
+		lib.SetTheme(presets[p.theme])
+	end
+	local a = fromRGB(p.accent)
+	if a then lib.SetTheme({ accent = a, accentText = textOn(a) }) end
+end
+
+function Hub.SetThemePreset(name)
+	local lib = Hub.lib
+	local presets = lib and lib.Presets or {}
+	if not presets[name] then return end
+	local p = Hub.LoadProfile()
+	p.theme = name
+	p.accent = nil
+	Hub.SaveProfile()
+	if presets.Zentynal then lib.SetTheme(presets.Zentynal) end
+	lib.SetTheme(presets[name])
+end
+
+function Hub.SetAccent(c)
+	if typeof(c) ~= "Color3" or not Hub.lib then return end
+	local p = Hub.LoadProfile()
+	p.accent = toRGB(c)
+	Hub.SaveProfile()
+	Hub.lib.SetTheme({ accent = c, accentText = textOn(c) })
+end
+
+function Hub.ResetTheme()
+	local p = Hub.LoadProfile()
+	p.theme, p.accent = nil, nil
+	Hub.SaveProfile()
+	if Hub.lib then
+		local presets = Hub.lib.Presets or {}
+		Hub.lib.SetTheme(presets.Zentynal or Hub.Theme)
+	end
+end
+
+local scaleSaveQueued = false
+function Hub.SetScale(window, pct)
+	pct = math.clamp(tonumber(pct) or 100, 60, 140)
+	pcall(function() window:SetScale(pct / 100) end)
+	Hub.LoadProfile().scale = pct
+	if not scaleSaveQueued then
+		scaleSaveQueued = true
+		task.delay(1, function() scaleSaveQueued = false Hub.SaveProfile() end)
+	end
 end
 
 -- days since 1970-01-01 for a UTC civil date
@@ -857,6 +1040,82 @@ local function hookFooterName(window)
 end
 
 -- ═══════════════════════════════════════════════════════════════════════
+-- "Your key" card on Home (no HWID reset here on purpose)
+-- ═══════════════════════════════════════════════════════════════════════
+local PLAN_NAMES = { ["1week"] = "1 Week", ["1month"] = "1 Month", lifetime = "Lifetime" }
+local function savedKey()
+	local k
+	pcall(function()
+		if isFn(isfile) and isFn(readfile) and isfile("Zentynal/key.txt") then k = (readfile("Zentynal/key.txt"):gsub("%s+", "")) end
+	end)
+	if k == "" then k = nil end
+	return k
+end
+local function maskKey(k)
+	if not k then return "Not saved" end
+	if #k <= 9 then return string.rep("*", #k) end
+	return k:sub(1, 5) .. "****" .. k:sub(-4)
+end
+
+function Hub.KeyCard(window, home)
+	local z = ENV.Zentynal or {}
+	local premium = string.lower(tostring(z.tier or "free")) == "premium"
+	local key = savedKey()
+	local sec = home:Section("Your key", "Right")
+	if not sec or not sec.Body then return end
+
+	local grid = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 1 }, sec.Body)
+	mk("UIGridLayout", { CellSize = UDim2.new(0.5, -4, 0, 44), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
+	local tPlan = tile(grid, "Plan", 1)
+	local tKey = tile(grid, "Key", 2)
+	local tExp = tile(grid, "Expires", 3)
+	local tDev = tile(grid, "Device", 4)
+
+	local planName = PLAN_NAMES[string.lower(tostring(z.plan or ""))]
+	tPlan.Text = premium and ("Premium" .. (planName and (" · " .. planName) or "")) or "Free"
+	paint(tPlan, { TextColor3 = premium and "warn" or "text" })
+	tKey.Text = maskKey(key)
+	tDev.Text = premium and "Locked to this device" or "This device"
+
+	local exp = expiryEpoch(z.expires_at)
+	local function tickExp()
+		if not exp then
+			tExp.Text = premium and "Never" or "No expiry"
+			paint(tExp, { TextColor3 = "text" })
+			return
+		end
+		local left = exp - os.time()
+		local okD, when = pcall(function() return DateTime.fromUnixTimestamp(exp):FormatLocalTime("ll", "en-us") end)
+		tExp.Text = (okD and when or "?") .. "  (" .. Hub.KeyTimeLeft() .. ")"
+		paint(tExp, { TextColor3 = (left <= 0 and "bad") or (left < 3 * 86400 and "warn") or "text" })
+	end
+	tickExp()
+	task.spawn(function()
+		while sec.Body.Parent do task.wait(30) pcall(tickExp) end
+	end)
+
+	local row = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 32), LayoutOrder = 2 }, sec.Body)
+	mk("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center }, row)
+	if key then
+		button(row, { Text = "Copy key", Bg = "panelAlt", Fg = "text", Box = UDim2.fromOffset(110, 30), Radius = 15, Order = 1, Callback = function()
+			if copy(key) then
+				window:Notify({ Title = "Key", Content = "Key copied. Don't share it: it's locked to your device.", Duration = 5 })
+			else
+				window:Notify({ Title = "Key", Content = "Your executor can't copy to the clipboard.", Duration = 5 })
+			end
+		end })
+	end
+	local expiring = exp and (exp - os.time()) < 3 * 86400
+	if not premium or expiring then
+		button(row, { Text = premium and "Renew premium" or "Get premium", Bg = "warn", Fg = "accentText", Box = UDim2.fromOffset(140, 30), Radius = 15, Order = 2, Callback = function()
+			copy(Hub.DISCORD)
+			window:Notify({ Title = "Premium", Content = "Discord invite copied. Buy a key in #buy-premium.", Duration = 6 })
+		end })
+	end
+	return sec
+end
+
+-- ═══════════════════════════════════════════════════════════════════════
 -- Public entry points
 -- ═══════════════════════════════════════════════════════════════════════
 -- opts: Game (string), Supported (bool, default true), Size (UDim2), ToggleKey, Changelog ({string}), Lib (already-loaded library)
@@ -885,18 +1144,65 @@ function Hub.Create(opts)
 	})
 	countSession()
 	pcall(Hub.ProfileCard, window, home)
+	pcall(Hub.KeyCard, window, home)
 	pcall(hookFooterName, window)
 	local gamesTab = Hub.GamesTab(window)
+	pcall(Hub.ChangelogTab, window)
+	local savedScale = tonumber(Hub.LoadProfile().scale)
+	if savedScale and savedScale ~= 100 then pcall(function() window:SetScale(savedScale / 100) end) end
 	if not supported then Hub.UnsupportedBanner(window, home, gamesTab) end
 	window:SelectTab(home)
 	window.Hub = Hub
 	return window, lib
 end
 
+-- Same controls as the library's Interface section, but theme, accent and scale are saved
+local function compactNow()
+	local cam = workspace.CurrentCamera
+	local vs = cam and cam.ViewportSize or Vector2.new(1280, 720)
+	if vs.X > 0 and (vs.X < 820 or vs.Y < 500) then return true end
+	return UserInputService.TouchEnabled == true and UserInputService.KeyboardEnabled ~= true
+end
+
+function Hub.InterfaceSection(window, tab)
+	local lib = Hub.lib
+	local presets = lib.Presets or {}
+	local p = Hub.LoadProfile()
+	local s = tab:Section("Interface")
+	local names = {}
+	for n in pairs(presets) do names[#names + 1] = n end
+	table.sort(names)
+	local current = (type(p.theme) == "string" and presets[p.theme]) and p.theme or "Zentynal"
+	local picker, dd
+	local function syncPicker()
+		if picker and picker.Set and THEME then pcall(function() picker:Set(THEME.accent, true) end) end
+	end
+	dd = s:Dropdown({ Text = "Theme", Options = names, Default = current, Callback = function(v)
+		if v == current then return end
+		current = v
+		Hub.SetThemePreset(v)
+		syncPicker()
+	end })
+	picker = s:ColorPicker({ Text = "Accent color", Default = (THEME and THEME.accent) or Hub.Theme.accent, Callback = function(c) Hub.SetAccent(c) end })
+	s:Slider({ Text = "UI Scale", Min = 60, Max = 140, Default = tonumber(p.scale) or 100, Format = "%d%%", Increment = 5, Callback = function(v) Hub.SetScale(window, v) end })
+	s:Toggle({ Text = "Compact Sidebar", Default = compactNow(), Callback = function(v) window:SetSidebar(not v) end })
+	s:Keybind({ Text = "Toggle UI Key", Default = window.ToggleKey, Changed = function(k) if k then window.ToggleKey = k end end })
+	s:Button({ Text = "Reset theme", Callback = function()
+		Hub.ResetTheme()
+		current = "Zentynal"
+		if dd and dd.Set then pcall(function() dd:Set("Zentynal", true) end) end
+		syncPicker()
+		window:Notify({ Title = "Theme", Content = "Back to the default Zentynal theme.", Duration = 4 })
+	end })
+	s:Label("Theme, accent color and UI scale are saved on this device.")
+	return s
+end
+
 function Hub.AddSettings(window)
 	window:AddGroup("Settings")
 	local tab = window:AddTab("Settings", "Settings")
-	window:BuildInterface(tab)
+	local okI = pcall(Hub.InterfaceSection, window, tab)
+	if not okI then window:BuildInterface(tab) end
 	local pr = tab:Section("Profile", "Right")
 	local syncing = false
 	local tg = pr:Toggle({ Text = "Mask my username", Default = Hub.LoadProfile().mask, Callback = function(v)
