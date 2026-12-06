@@ -1,0 +1,60 @@
+{
+  "entries": [
+    {
+      "date": "2026-12-06",
+      "title": "Hub v3.3",
+      "items": [
+        "New Changelog tab",
+        "Your key card on Home: plan, expiry, copy key",
+        "Game cards show status and recently updated badges",
+        "Theme, accent color and UI scale are now saved"
+      ]
+    },
+    {
+      "date": "2026-12-06",
+      "title": "Practical Basketball v1.2.4",
+      "game": "Practical Basketball",
+      "items": [
+        "Premium script now loads faster from the repo",
+        "Fixed the missing game card image"
+      ]
+    },
+    {
+      "date": "2026-12-05",
+      "title": "The Forge added",
+      "game": "The Forge",
+      "items": [
+        "Auto mine, ore ESP, auto forge with minigames",
+        "Mob farm and kill aura",
+        "Logic by ssn303"
+      ]
+    },
+    {
+      "date": "2026-12-05",
+      "title": "Snipe for Animals v2.8",
+      "game": "Snipe for Animals",
+      "items": [
+        "New v2.8 engine",
+        "Moved to the Zentynal UI"
+      ]
+    },
+    {
+      "date": "2026-12-05",
+      "title": "Zentynal UI v3.2",
+      "items": [
+        "New pink and violet theme",
+        "Sliding tab indicator and richer sidebar",
+        "One-column layout on phones"
+      ]
+    },
+    {
+      "date": "2026-12-04",
+      "title": "Practical Basketball premium",
+      "game": "Practical Basketball",
+      "items": [
+        "Premium release",
+        "Works in My Park and all game places"
+      ]
+    }
+  ]
+}
