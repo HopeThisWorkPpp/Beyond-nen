@@ -344,7 +344,10 @@ local function freeCheck(key)
 	return decode((httpPostJson(API .. "/check", { key = key, hwid = HWID, place_id = tostring(game.PlaceId) })))
 end
 
+local usedKey -- the key that was accepted, sent to presence so it can label free/premium
+
 local function checkKey(key)
+	usedKey = key
 	local pOk, pMsg = checkPremium(key)
 	if pOk then return true, pMsg end
 	if pMsg and TERMINAL[pMsg] then return false, TERMINAL[pMsg] end
@@ -408,6 +411,80 @@ lib.KeySystem({
 if not accepted then return end
 local tier = info and info.tier or "free"
 ENV.Zentynal = { tier = tier, expires_at = info and info.expires_at, hwid = HWID, discord = DISCORD, supported = gameScript ~= nil }
+
+-- ╔══════════════════════════════════════════════════════════════════╗
+-- ║                PRESENCE (active users board)                     ║
+-- ╚══════════════════════════════════════════════════════════════════╝
+-- Tells the presence edge function this script is running: who, which game,
+-- which executor and for how long. Check-in every 60s in the background.
+-- Never blocks or breaks the script if the server is down.
+do
+	local PRESENCE_API = "https://phmyoevpgzcgbwuvvtok.supabase.co/functions/v1/presence"
+	local Players = game:GetService("Players")
+	local lp = Players.LocalPlayer
+
+	local function executorName()
+		if isFn(identifyexecutor) then
+			local ok, n, v = pcall(identifyexecutor)
+			if ok and n then return v and (tostring(n) .. " " .. tostring(v)) or tostring(n) end
+		end
+		if isFn(getexecutorname) then
+			local ok, n = pcall(getexecutorname)
+			if ok and n then return tostring(n) end
+		end
+		return "Unknown"
+	end
+
+	local function gameName()
+		if gameEntry and gameEntry.name then return gameEntry.name end
+		local ok, p = pcall(function()
+			return game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId)
+		end)
+		if ok and type(p) == "table" and p.Name then return p.Name end
+		return nil
+	end
+
+	-- seconds since this client joined the server
+	local function inGame() return math.floor(time()) end
+
+	if HWID then
+		task.spawn(function()
+			local res = decode((httpPostJson(PRESENCE_API, {
+				action = "start",
+				hwid = HWID,
+				key = usedKey,
+				uid = lp and tostring(lp.UserId) or nil,
+				name = lp and lp.Name or nil,
+				place = tostring(game.PlaceId),
+				job = tostring(game.JobId),
+				game = gameName(),
+				executor = executorName(),
+				in_game = inGame(),
+			})))
+			if not (res and res.ok and type(res.session_id) == "string") then return end
+			local sid = res.session_id
+			local interval = math.max(tonumber(res.interval) or 60, 30)
+			local alive = true
+
+			pcall(function()
+				Players.PlayerRemoving:Connect(function(p)
+					if p == lp and alive then
+						alive = false
+						httpPostJson(PRESENCE_API, { action = "stop", session_id = sid, hwid = HWID, in_game = inGame() })
+					end
+				end)
+			end)
+
+			while alive do
+				task.wait(interval)
+				if not alive then break end
+				local r = decode((httpPostJson(PRESENCE_API, { action = "beat", session_id = sid, hwid = HWID, in_game = inGame() })))
+				if r and r.error == "session_gone" then break end
+			end
+		end)
+	end
+end
+-- ╚═══════════════════════ END PRESENCE ══════════════════════════════╝
 
 if premiumLocked then
 	local window = Hub.Unsupported({ Lib = lib })
