@@ -6,6 +6,7 @@
       "script": "games/BeyondNen.lua",
       "premium": false,
       "status": "online",
+      "updated": "2026-12-05",
       "description": "Auto farm, exam, quests, gathering, ESP and more."
     },
     {
@@ -14,6 +15,8 @@
       "script": "games/SnipeForAnimals.lua",
       "premium": false,
       "status": "online",
+      "version": "2.8",
+      "updated": "2026-12-05",
       "description": "Auto snipe, training cycle, index collect, quests, upgrades and rewards."
     },
     {
@@ -29,6 +32,8 @@
       "image": "rbxassetid://100407803734412",
       "premium": true,
       "status": "online",
+      "version": "1.2.4",
+      "updated": "2026-12-06",
       "description": "Premium game. Auto play, perfect timing, auto shoot, defense, badge farm and more."
     },
     {
@@ -45,6 +50,7 @@
       "script": "games/TheForge.lua",
       "premium": false,
       "status": "online",
+      "updated": "2026-12-05",
       "description": "Auto mine, ore ESP, auto forge with minigames, mob farm, kill aura and more. Logic by ssn303."
     },
     {
