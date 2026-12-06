@@ -10,16 +10,6 @@
       "description": "Auto farm, exam, quests, gathering, ESP and more."
     },
     {
-      "name": "Snipe for Animals",
-      "place_id": 134649509355224,
-      "script": "games/SnipeForAnimals.lua",
-      "premium": false,
-      "status": "online",
-      "version": "2.8",
-      "updated": "2026-12-05",
-      "description": "Auto snipe, training cycle, index collect, quests, upgrades and rewards."
-    },
-    {
       "name": "Practical Basketball",
       "place_id": 124235162470177,
       "place_ids": [
@@ -28,7 +18,7 @@
         85576197307056,
         119587547774646
       ],
-      "script": "games/PracticalBasketball.lua",
+      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/PracticalBasketball",
       "image": "rbxassetid://100407803734412",
       "premium": true,
       "status": "online",
@@ -47,7 +37,7 @@
         77021753415709,
         84980181568016
       ],
-      "script": "games/TheForge.lua",
+      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/Theforge",
       "premium": false,
       "status": "online",
       "updated": "2026-12-05",
