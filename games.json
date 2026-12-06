@@ -44,6 +44,12 @@
       "description": "Auto mine, ore ESP, auto forge with minigames, mob farm, kill aura and more. Logic by ssn303."
     },
     {
+      "name": "Throw Food For Animals",
+      "place_id": 120219252362013,
+      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/ThrowFoodForAnimals",
+      "premium": false
+    },
+    {
       "name": "More games soon",
       "tag": "Suggest a game",
       "place_id": null,
