@@ -10,6 +10,12 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/HopeThisWorkPpp/Beyon
 
 Run it, press **Get Key** in the key screen, finish the steps in your browser, then paste the key.
 
+## Get a free key
+
+Key site: https://key.robloxscriptvault.org
+
+Free keys last 24 hours.
+
 ## Games
 
 | Game | Tier |
