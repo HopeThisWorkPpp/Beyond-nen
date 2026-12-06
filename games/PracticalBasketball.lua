@@ -20128,12 +20128,12 @@ local function import(name)
 end
 modules["aero"] = function(...)
 
-local import: (string) -> any = ...
-local Env: typeof(require("./env")) = import("env")
+local import = ...
+local Env = import("env")
 
 local Aero = {}
 
-type Map = { [string]: any }
+
 
 local NAME = "__PBInputWrap"
 local VERSION = 1
@@ -20141,9 +20141,9 @@ local WRAP = { "Shoot", "Sprint", "Steal", "Pass", "Dribble", "Jump", "Clutch", 
 local CANDIDATES = { "Meter", "Gui", "Player", "UserInput", "Replication", "Team" }
 local GC_CHUNK = 4000
 
-local players: any = game:GetService("Players")
+local players = game:GetService("Players")
 
-local function inputOf(services: any): any?
+local function inputOf(services)
     if type(services) ~= "table" then
         return nil
     end
@@ -20158,11 +20158,11 @@ local function inputOf(services: any): any?
     return input
 end
 
-local function servicesOf(value: any): any?
+local function servicesOf(value)
     return value.Services
 end
 
-local function load(module: any): (boolean, any)
+local function load(module)
     local ok, value = pcall(require, module)
     if ok and type(value) == "table" then
         return ok, value
@@ -20171,7 +20171,7 @@ local function load(module: any): (boolean, any)
     if not set then
         return ok, value
     end
-    local before: any = nil
+    local before = nil
     if get then
         local read, level = pcall(get)
         before = if read then level else nil
@@ -20183,7 +20183,7 @@ local function load(module: any): (boolean, any)
 end
 Aero.load = load
 
-local function fromModule(module: any): any?
+local function fromModule(module)
     if typeof(module) ~= "Instance" or not module:IsA("ModuleScript") then
         return nil
     end
@@ -20195,7 +20195,7 @@ local function fromModule(module: any): any?
     return if got then inputOf(services) else nil
 end
 
-local function controllers(): { any }
+local function controllers()
     local list = {}
     local player = players.LocalPlayer
     local scripts = if player then player:FindFirstChild("PlayerScripts") else nil
@@ -20223,13 +20223,13 @@ local function controllers(): { any }
     return list
 end
 
-local function sharedInput(environment: () -> any): any?
+local function sharedInput(environment)
     local globals = rawget(environment(), "_G")
     local shared = rawget(globals, "Aero")
     return inputOf(rawget(shared, "Services"))
 end
 
-local function fromShared(): any?
+local function fromShared()
     local environment = Env.getrenv
     if not environment then
         return nil
@@ -20238,7 +20238,7 @@ local function fromShared(): any?
     return if ok then input else nil
 end
 
-local function fromGc(): any?
+local function fromGc()
     local filter = Env.filtergc
     if filter then
         local ok, found = pcall(filter, "table", { Keys = { "InputService", "GameplayService" } }, true)
@@ -20269,7 +20269,7 @@ local function fromGc(): any?
     return nil
 end
 
-function Aero.find(light: boolean?): any?
+function Aero.find(light)
     local existing = Env.get(NAME)
     if type(existing) == "table" and existing.Version == VERSION and type(existing.Input) == "table" then
         return existing.Input
@@ -20290,7 +20290,7 @@ function Aero.find(light: boolean?): any?
     return fromGc()
 end
 
-function Aero.install(handler: (string, ...any) -> boolean, light: boolean?): (Map?, string?)
+function Aero.install(handler, light)
     local input = Aero.find(light)
     if not input then
         return nil, "unsupported"
@@ -20309,7 +20309,7 @@ function Aero.install(handler: (string, ...any) -> boolean, light: boolean?): (M
         existing.Off = true
         existing.Handler = nil
     end
-    local state: Map = if reuse then existing else { Version = VERSION, Input = input, Originals = {}, Wrappers = {} }
+    local state = if reuse then existing else { Version = VERSION, Input = input, Originals = {}, Wrappers = {} }
     state.Handler = handler
     state.Off = nil
     for _, name in WRAP do
@@ -20317,7 +20317,7 @@ function Aero.install(handler: (string, ...any) -> boolean, light: boolean?): (M
         local current = if type(signal) == "table" then rawget(signal, "Fire") else nil
         if type(current) == "function" and current ~= state.Wrappers[name] then
             local original = current
-            local function wrapper(self: any, ...: any): ...any
+            local function wrapper(self, ...)
                 if not state.Off then
                     local handle = state.Handler
                     if handle then
@@ -20338,7 +20338,7 @@ function Aero.install(handler: (string, ...any) -> boolean, light: boolean?): (M
     return state, nil
 end
 
-function Aero.intact(): boolean
+function Aero.intact()
     local state = Env.get(NAME)
     if type(state) ~= "table" or state.Off or type(state.Input) ~= "table" then
         return false
@@ -20375,14 +20375,14 @@ return Aero
 end
 modules["autoblock"] = function(...)
 
-local import: (string) -> any = ...
-local Court: typeof(require("./court")) = import("court")
-local Drive: typeof(require("./drive")) = import("drive")
+local import = ...
+local Court = import("court")
+local Drive = import("drive")
 
 local AutoBlock = {}
 AutoBlock.__index = AutoBlock
 
-type Map = { [string]: any }
+
 
 local COOLDOWN = 0.9
 local LEAD = 0.65
@@ -20420,16 +20420,16 @@ local LEARN_MAX = 1.6
 local FORESEE = 0.6
 local OUTCOME = 1.6
 
-local SHOTS: { [string]: boolean } = {
+local SHOTS = {
     Shooting = true, MovingShot = true, FadeAway = true, Floater = true, PostFade = true, PostHook = true, CloseShot = true,
 }
-local FINISHES: { [string]: boolean } = { Layup = true, ContactLayup = true, ClutchLayup = true, Dunking = true }
-local DRIFTS: { [string]: boolean } = { MovingShot = true, FadeAway = true, PostFade = true, Floater = true }
+local FINISHES = { Layup = true, ContactLayup = true, ClutchLayup = true, Dunking = true }
+local DRIFTS = { MovingShot = true, FadeAway = true, PostFade = true, Floater = true }
 
-local clips: any = game:GetService("AnimationClipProvider")
-local marks: { [string]: number | boolean } = {}
+local clips = game:GetService("AnimationClipProvider")
+local marks = {}
 
-local function fetchMark(id: string)
+local function fetchMark(id)
     local ok, clip = pcall(function()
         return clips:GetAnimationClipAsync(id)
     end)
@@ -20446,13 +20446,13 @@ local function fetchMark(id: string)
     end
 end
 
-local function untilRelease(character: any): number?
+local function untilRelease(character)
     local humanoid = character:FindFirstChildOfClass("Humanoid")
     local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
     if not animator then
         return nil
     end
-    local best: number? = nil
+    local best = nil
     for _, track in animator:GetPlayingAnimationTracks() do
         local animation = track.Animation
         if animation then
@@ -20473,25 +20473,25 @@ local function untilRelease(character: any): number?
     return best
 end
 
-function AutoBlock.new(read: (string) -> any): any
+function AutoBlock.new(read)
     return setmetatable({
         Read = read,
         Last = -math.huge,
-        State = {} :: { [any]: Map },
-        Spare = {} :: { [any]: Map },
-        Learned = {} :: { [string]: { number } },
-        Habits = setmetatable({}, { __mode = "k" }) :: any,
+        State = {},
+        Spare = {},
+        Learned = {},
+        Habits = setmetatable({}, { __mode = "k" }),
         Stepping = false,
         Stats = { Jumps = 0, Blocked = 0, Steps = 0, Learned = 0, Last = "" },
-        Watch = nil :: Map?,
+        Watch = nil,
     }, AutoBlock)
 end
 
-function AutoBlock.reach(): number
+function AutoBlock.reach()
     return REACH
 end
 
-local function jump(remote: any)
+local function jump(remote)
     local shoot = Court.input("Shoot")
     if shoot then
         Court.send(shoot, HANDS_UP)
@@ -20507,7 +20507,7 @@ local function jump(remote: any)
     end
 end
 
-local function metered(character: any, root: any): boolean
+local function metered(character, root)
     for _, holder in { character, root, character:FindFirstChild("Head") } do
         if holder then
             for _, child in holder:GetChildren() do
@@ -20520,7 +20520,7 @@ local function metered(character: any, root: any): boolean
     return false
 end
 
-local function median(list: { number }): number
+local function median(list)
     local sorted = table.clone(list)
     table.sort(sorted)
     local size = #sorted
@@ -20530,19 +20530,19 @@ local function median(list: { number }): number
     return (sorted[size // 2] + sorted[size // 2 + 1]) * 0.5
 end
 
-local function remember(list: { number }, value: number)
+local function remember(list, value)
     table.insert(list, value)
     if #list > LEARN_KEEP then
         table.remove(list, 1)
     end
 end
 
-local function keyOf(kind: string, character: any): string
+local function keyOf(kind, character)
     local speed = character:GetAttribute("ShotSpeed")
     return kind .. "|" .. (if type(speed) == "number" then string.format("%.2f", speed) else "?")
 end
 
-local function defaultRelease(kind: string, character: any): number
+local function defaultRelease(kind, character)
     if FINISHES[kind] then
         return FINISH_RELEASE
     end
@@ -20550,7 +20550,7 @@ local function defaultRelease(kind: string, character: any): number
     return if type(speed) == "number" and speed > 1.5 then RELEASE * 1.35 / speed else RELEASE
 end
 
-function AutoBlock.release(self: any, kind: string, character: any): number
+function AutoBlock.release(self, kind, character)
     local key = keyOf(kind, character)
     local habit = self.Habits[character]
     local own = habit and habit[key]
@@ -20564,7 +20564,7 @@ function AutoBlock.release(self: any, kind: string, character: any): number
     return defaultRelease(kind, character)
 end
 
-function AutoBlock.learn(self: any, kind: string, character: any, span: number)
+function AutoBlock.learn(self, kind, character, span)
     if span < LEARN_MIN or span > LEARN_MAX then
         return
     end
@@ -20589,7 +20589,7 @@ function AutoBlock.learn(self: any, kind: string, character: any, span: number)
     self.Stats.Learned += 1
 end
 
-local function rimFor(character: any, there: Vector3): any?
+local function rimFor(character, there)
     local goal = Court.goal(character)
     if goal then
         return goal
@@ -20598,7 +20598,7 @@ local function rimFor(character: any, there: Vector3): any?
     return rim
 end
 
-local function gapAt(here: Vector3, there: Vector3, rim: any?, lean: number): (number, number)
+local function gapAt(here, there, rim, lean)
     local offset = Court.flat(here - there)
     local direction = if rim then Court.flat(rim.Position - there) else Vector3.zero
     if direction.Magnitude < 0.1 then
@@ -20609,7 +20609,7 @@ local function gapAt(here: Vector3, there: Vector3, rim: any?, lean: number): (n
     return (offset - direction * math.clamp(along, 0, lean)).Magnitude, along
 end
 
-local function fits(here: Vector3, there: Vector3, rim: any?, finish: boolean, reach: number?): boolean
+local function fits(here, there, rim, finish, reach)
     if math.abs(there.Y - here.Y) > MAX_HEIGHT then
         return false
     end
@@ -20624,7 +20624,7 @@ local function fits(here: Vector3, there: Vector3, rim: any?, finish: boolean, r
     return gap <= (reach or REACH)
 end
 
-local function ahead(root: any, span: number, seen: Vector3?): Vector3
+local function ahead(root, span, seen)
     local motion = Court.flat(seen or root.AssemblyLinearVelocity)
     if motion.Magnitude > 30 then
         motion = Vector3.zero
@@ -20632,14 +20632,14 @@ local function ahead(root: any, span: number, seen: Vector3?): Vector3
     return root.Position + motion * math.clamp(span, 0, FORESEE)
 end
 
-function AutoBlock.stopStep(self: any)
+function AutoBlock.stopStep(self)
     if self.Stepping then
         self.Stepping = false
         Drive.clear("Block")
     end
 end
 
-function AutoBlock.outcome(self: any, now: number)
+function AutoBlock.outcome(self, now)
     local watch = self.Watch
     if not watch then
         return
@@ -20656,10 +20656,10 @@ function AutoBlock.outcome(self: any, now: number)
     end
 end
 
-function AutoBlock.step(self: any, now: number)
+function AutoBlock.step(self, now)
     local read = self.Read
-    local state: { [any]: Map } = self.State
-    local spare: { [any]: Map } = self.Spare
+    local state = self.State
+    local spare = self.Spare
     if read("AutoBlock") ~= true or not Court.Mine then
         if next(state) ~= nil then
             table.clear(state)
@@ -20678,7 +20678,7 @@ function AutoBlock.step(self: any, now: number)
     local stepOn = read("BlockStep") == true
     local ping = Court.Ping
     local chars, roots, foe, carry = Court.Chars, Court.Roots, Court.Foe, Court.Carry
-    local best: Map? = nil
+    local best = nil
     for index = 1, Court.Count do
         if foe[index] then
             local character = chars[index]
@@ -20757,16 +20757,16 @@ function AutoBlock.step(self: any, now: number)
         self:stopStep()
         return
     end
-    local pick: Map = best
+    local pick = best
     if pick.Go and pick.Fits then
         if stepOn and not pick.Finish and pick.Remaining > CLOSE_BY and not Court.steering(mine) then
-            local there: Vector3 = pick.There
+            local there = pick.There
             local front = if pick.Rim then Court.flat(pick.Rim.Position - there) else Court.flat(root.Position - there)
             front = if front.Magnitude > 0.1 then front.Unit else Vector3.zero
             local spot = Vector3.new(there.X, root.Position.Y, there.Z) + front * CONTACT
             local toward = Court.flat(there - root.Position)
             local part = Court.proxy()
-            local motion = Court.flat(if part then (part :: any).AssemblyLinearVelocity else root.AssemblyLinearVelocity)
+            local motion = Court.flat(if part then (part).AssemblyLinearVelocity else root.AssemblyLinearVelocity)
             local closing = if toward.Magnitude > 0.1 then motion:Dot(toward.Unit) else 0
             if Court.flat(spot - root.Position).Magnitude > CLOSE or closing < BACKING then
                 if not self.Stepping then
@@ -20794,7 +20794,7 @@ function AutoBlock.step(self: any, now: number)
         self:stopStep()
         return
     end
-    local there: Vector3 = pick.There
+    local there = pick.There
     local rim = pick.Rim
     local front = if rim then Court.flat(rim.Position - there) else Court.flat(root.Position - there)
     front = if front.Magnitude > 0.1 then front.Unit else Vector3.zero
@@ -20821,15 +20821,15 @@ return AutoBlock
 end
 modules["autodribble"] = function(...)
 
-local import: (string) -> any = ...
-local Config: typeof(require("./config")) = import("config")
-local Court: typeof(require("./court")) = import("court")
-local Env: typeof(require("./env")) = import("env")
+local import = ...
+local Config = import("config")
+local Court = import("court")
+local Env = import("env")
 
 local AutoDribble = {}
 AutoDribble.__index = AutoDribble
 
-type Map = { [string]: any }
+
 
 local COOLDOWN_MIN = 0.45
 local COOLDOWN_MAX = 0.8
@@ -20839,19 +20839,19 @@ local RIM_CLEAR = 24
 
 local random = Random.new()
 
-local FORMS: { (any) -> ...any } = {
-    function(context: any): ...any
+local FORMS = {
+    function(context)
         return context.Key, context.Sprint, context.Heading
     end,
-    function(_: any): ...any
+    function(_)
         return "H"
     end,
-    function(_: any): ...any
+    function(_)
         return { Input = "H" }
     end,
 }
 
-local function moved(context: Map): boolean
+local function moved(context)
     local mine = context.Mine
     if mine.Parent == nil then
         return false
@@ -20860,18 +20860,18 @@ local function moved(context: Map): boolean
     return mine:GetAttribute("LastDribblePackage") ~= context.Before or (action ~= "" and action ~= "Dribbling" and action ~= nil)
 end
 
-function AutoDribble.new(read: (string) -> any): any
-    return setmetatable({ Read = read, Last = -math.huge, Wait = COOLDOWN_MIN, Since = nil :: number?, React = REACT_MIN, Move = nil :: string?, Picks = {} :: { string }, Keys = {} :: { string }, Context = {} :: Map }, AutoDribble)
+function AutoDribble.new(read)
+    return setmetatable({ Read = read, Last = -math.huge, Wait = COOLDOWN_MIN, Since = nil, React = REACT_MIN, Move = nil, Picks = {}, Keys = {}, Context = {} }, AutoDribble)
 end
 
-function AutoDribble.step(self: any, now: number)
+function AutoDribble.step(self, now)
     local read = self.Read
     local mine, root = Court.Mine, Court.Root
     if read("AutoDribble") ~= true or read("DribbleCombo") == true or not mine or not root or not Court.HasBall then
         self.Since = nil
         return
     end
-    local here: Vector3 = root.Position
+    local here = root.Position
     local rimDistance = Court.rimDistance(here)
     if (rimDistance and rimDistance < RIM_CLEAR) or Court.nearestFoe(here) > (read("DribbleRange") or 7) or (read("DribbleNoDrive") == true and Court.driving(here)) then
         self.Since = nil
@@ -20892,13 +20892,13 @@ function AutoDribble.step(self: any, now: number)
     if not remote then
         return
     end
-    local direction: Vector3 = Court.heading() or Court.flat(root.CFrame.LookVector)
+    local direction = Court.heading() or Court.flat(root.CFrame.LookVector)
     if direction.Magnitude < 0.01 then
         return
     end
     direction = direction.Unit
     local hand = if mine:GetAttribute("Hand") == "L" then "L" else "R"
-    local picks: { string } = self.Picks
+    local picks = self.Picks
     table.clear(picks)
     for _, entry in Config.MOVE_KEYS do
         local move = entry[2]
@@ -20922,9 +20922,9 @@ function AutoDribble.step(self: any, now: number)
     self.Wait = COOLDOWN_MIN + random:NextNumber() * (COOLDOWN_MAX - COOLDOWN_MIN)
     local hook = Env.get("__PBShootHook")
     local copied = if type(hook) == "table" and type(hook.Dribbles) == "table" then hook.Dribbles else nil
-    local template: any = nil
+    local template = nil
     if copied then
-        local keys: { string } = self.Keys
+        local keys = self.Keys
         table.clear(keys)
         for key, args in copied do
             if type(key) == "string" and type(args) == "table" and type(args[1]) == "string" then
@@ -20939,7 +20939,7 @@ function AutoDribble.step(self: any, now: number)
     if template then
         local args = template
         local count = args.n or #args
-        local sent: { any } = table.create(count)
+        local sent = table.create(count)
         for index = 1, count do
             local value = args[index]
             local kind = typeof(value)
@@ -20952,7 +20952,7 @@ function AutoDribble.step(self: any, now: number)
         Court.send(remote, table.unpack(sent, 1, count))
         return
     end
-    local context: Map = self.Context
+    local context = self.Context
     context.Mine = mine
     context.Key = chosen
     context.Sprint = Court.sprintHeld() or mine:GetAttribute("Sprinting") == true
@@ -20965,10 +20965,10 @@ return AutoDribble
 end
 modules["autodunk"] = function(...)
 
-local import: (string) -> any = ...
-local Court: typeof(require("./court")) = import("court")
-local Config: typeof(require("./config")) = import("config")
-local Drive: typeof(require("./drive")) = import("drive")
+local import = ...
+local Court = import("court")
+local Config = import("config")
+local Drive = import("drive")
 
 local AutoDunk = {}
 AutoDunk.__index = AutoDunk
@@ -20987,14 +20987,14 @@ local FACING = 0.35
 local FRONT_CONE = 0.34
 local FRONT_AIM = 0.6
 local TRIES = 2
-local SHOTS: { [string]: boolean } = { Shooting = true, ContactLayup = true, ClutchLayup = true, Layup = true, MovingShot = true }
+local SHOTS = { Shooting = true, ContactLayup = true, ClutchLayup = true, Layup = true, MovingShot = true }
 
 local RELEASE_SPACE = { Shoot = false, Input = "E", UseSpace = true }
 local PRESS_SPACE = { Shoot = true, Input = "E", UseSpace = true }
 
 local flat = Court.flat
 
-function AutoDunk.new(read: (string) -> any, autoGreen: any, player: any): any
+function AutoDunk.new(read, autoGreen, player)
     return setmetatable({
         Read = read,
         AutoGreen = autoGreen,
@@ -21004,21 +21004,21 @@ function AutoDunk.new(read: (string) -> any, autoGreen: any, player: any): any
         Holding = false,
         Owned = false,
         FiredAt = 0,
-        SeenAt = nil :: number?,
-        HoldGoal = nil :: Vector3?,
-        Defense = nil :: any,
-        Character = nil :: any,
-        Tried = nil :: any,
+        SeenAt = nil,
+        HoldGoal = nil,
+        Defense = nil,
+        Character = nil,
+        Tried = nil,
         Misses = 0,
     }, AutoDunk)
 end
 
-function AutoDunk.idle(self: any)
+function AutoDunk.idle(self)
     self.Run = false
     Drive.clear("Dunk")
 end
 
-function AutoDunk.judge(self: any, now: number)
+function AutoDunk.judge(self, now)
     local action = Court.Action
     if Court.Mine ~= self.Character or action == "Dunking" or self.Read("DunkClean") ~= true then
         self.Character = Court.Mine
@@ -21042,7 +21042,7 @@ function AutoDunk.judge(self: any, now: number)
     end
 end
 
-function AutoDunk.guarded(self: any, position: Vector3): boolean
+function AutoDunk.guarded(self, position)
     local read = self.Read
     if read("DunkOpenOnly") ~= true and read("DunkClean") ~= true then
         return false
@@ -21050,12 +21050,12 @@ function AutoDunk.guarded(self: any, position: Vector3): boolean
     return Court.nearestFoe(position) <= (read("OpenRange") or 6) * (1 - self.AutoGreen:ignore())
 end
 
-function AutoDunk.finish(self: any, now: number, on: boolean)
+function AutoDunk.finish(self, now, on)
     local lost = not Court.HasBall and Court.Action ~= "Dunking" and now - self.FiredAt >= 0.2
     if not self.SeenAt and (Court.Action == "Dunking" or now - self.FiredAt >= 1.2 or not on or lost) then
         self.SeenAt = now
     end
-    local seen: number? = self.SeenAt
+    local seen = self.SeenAt
     if seen and now - seen >= 0.15 then
         if not self.Owned then
             local remote = Court.input("Shoot")
@@ -21070,7 +21070,7 @@ function AutoDunk.finish(self: any, now: number, on: boolean)
     end
 end
 
-function AutoDunk.step(self: any, now: number)
+function AutoDunk.step(self, now)
     local read = self.Read
     local on = read("AutoDunk") == true
     if self.Holding then
@@ -21081,7 +21081,7 @@ function AutoDunk.step(self: any, now: number)
     end
     self:judge(now)
     local move = on and read("DunkMove") == true and not Court.Stopped
-    local goal: Vector3? = if self.Holding then self.HoldGoal else nil
+    local goal = if self.Holding then self.HoldGoal else nil
     if self.Holding and (Court.Action == "Dunking" or Court.Action == "Shooting") then
         goal = nil
     end
@@ -21095,7 +21095,7 @@ function AutoDunk.step(self: any, now: number)
     end
 end
 
-function AutoDunk.plan(self: any, now: number, move: boolean): Vector3?
+function AutoDunk.plan(self, now, move)
     local read = self.Read
     local mine, root = Court.Mine, Court.Root
     if not mine or not root or not Court.HasBall or self.Misses >= TRIES then
@@ -21114,7 +21114,7 @@ function AutoDunk.plan(self: any, now: number, move: boolean): Vector3?
         rim = nil
     end
     if not rim and auto then
-        local near: number?, closest: any? = nil, attack
+        local near, closest = nil, attack
         if closest then
             near = flat(closest.Position - root.Position).Magnitude
         else
@@ -21131,7 +21131,7 @@ function AutoDunk.plan(self: any, now: number, move: boolean): Vector3?
     if self:guarded(root.Position) then
         return nil
     end
-    local here: Vector3 = root.Position
+    local here = root.Position
     local rimAt = Vector3.new(rim.Position.X, here.Y, rim.Position.Z)
     local out = flat(here - rimAt)
     local side = if distance > 0.1 then out / distance else -flat(root.CFrame.LookVector)
@@ -21150,7 +21150,7 @@ function AutoDunk.plan(self: any, now: number, move: boolean): Vector3?
     local pace = planar.Magnitude
     local mode = read("DunkType") or Config.DUNK_BOTH
     local driving = mode == Config.DUNK_DRIVING or (mode == Config.DUNK_BOTH and (distance >= DRIVE_SWITCH or self.Run == true or pace >= DRIVE_PACE - 3))
-    local goal: Vector3? = nil
+    local goal = nil
     if not driving then
         self.Run = false
         if distance < WINDOW_MIN or distance > WINDOW_MAX or not inFront then
@@ -21206,7 +21206,7 @@ function AutoDunk.plan(self: any, now: number, move: boolean): Vector3?
     return goal
 end
 
-function AutoDunk.claims(self: any, distance: number): boolean
+function AutoDunk.claims(self, distance)
     if self.Holding or self.Run then
         return true
     end
@@ -21243,7 +21243,7 @@ function AutoDunk.claims(self: any, distance: number): boolean
     return mode ~= Config.DUNK_STANDING and distance >= DRIVE_MIN and distance <= DRIVE_START and pace >= DRIVE_PACE - 3
 end
 
-function AutoDunk.shutdown(self: any)
+function AutoDunk.shutdown(self)
     if self.Holding and not self.Owned then
         local remote = Court.input("Shoot")
         if remote then
@@ -21260,16 +21260,16 @@ return AutoDunk
 end
 modules["autogreen"] = function(...)
 
-local import: (string) -> any = ...
-local Config: typeof(require("./config")) = import("config")
-local Court: typeof(require("./court")) = import("court")
-local Env: typeof(require("./env")) = import("env")
-local Hook: typeof(require("./hook")) = import("hook")
+local import = ...
+local Config = import("config")
+local Court = import("court")
+local Env = import("env")
+local Hook = import("hook")
 
 local AutoGreen = {}
 AutoGreen.__index = AutoGreen
 
-type Map = { [string]: any }
+
 
 local LEARNED = "__PBPeaks"
 local PEAK_FILE = "Zentynal/practicalbasketball/peaks.json"
@@ -21288,9 +21288,9 @@ local STALL = 0.075
 local FAKE_WINDOW = 0.27
 local MIN_HOLD = FAKE_WINDOW + 0.02
 
-local METERED: { [string]: boolean } = { Shooting = true, Dunking = true, ContactLayup = true, ClutchLayup = true }
-local PRESHOT: { [string]: boolean } = { Gathering = true, CatchingPass = true, PassTransition = true, CatchingLob = true, AwaitingPass = true }
-local WAITING: { [string]: boolean } = { Dribbling = true, Gathering = true, CatchingPass = true, PassTransition = true, CatchingLob = true, AwaitingPass = true }
+local METERED = { Shooting = true, Dunking = true, ContactLayup = true, ClutchLayup = true }
+local PRESHOT = { Gathering = true, CatchingPass = true, PassTransition = true, CatchingLob = true, AwaitingPass = true }
+local WAITING = { Dribbling = true, Gathering = true, CatchingPass = true, PassTransition = true, CatchingLob = true, AwaitingPass = true }
 
 local PRESS = { Shoot = true, Input = "E" }
 local PRESS_SPACE = { Shoot = true, Input = "E", UseSpace = true }
@@ -21299,7 +21299,7 @@ local RELEASE = { Shoot = false }
 AutoGreen.METERED = METERED
 AutoGreen.PRESHOT = PRESHOT
 
-local function learned(): Map
+local function learned()
     local store = Env.get(LEARNED)
     if type(store) ~= "table" then
         store = Env.readJson(PEAK_FILE) or {}
@@ -21308,12 +21308,12 @@ local function learned(): Map
     return store
 end
 
-local function shotSpeed(character: any): number
+local function shotSpeed(character)
     local value = character:GetAttribute("ShotSpeed")
     return if type(value) == "number" and value > 0.05 then value else 1
 end
 
-local function meterKind(character: any, meters: { any }): string?
+local function meterKind(character, meters)
     for index = #meters, 1, -1 do
         local gui = meters[index]
         if not gui:IsDescendantOf(character) then
@@ -21325,8 +21325,8 @@ local function meterKind(character: any, meters: { any }): string?
     return nil
 end
 
-local function hiddenKind(meters: { any }): string?
-    local found: string? = nil
+local function hiddenKind(meters)
+    local found = nil
     for _, gui in meters do
         local name = gui.Name
         if string.sub(name, -5) == "Meter" then
@@ -21343,7 +21343,7 @@ local function hiddenKind(meters: { any }): string?
     return found
 end
 
-local function liveShot(character: any, action: any, meters: { any }): boolean
+local function liveShot(character, action, meters)
     if METERED[action] then
         return true
     end
@@ -21355,62 +21355,62 @@ end
 
 AutoGreen.liveShot = liveShot
 
-function AutoGreen.new(read: (string) -> any, notify: (string) -> ()): any
+function AutoGreen.new(read, notify)
     return setmetatable({
         Read = read,
         Notify = notify,
-        Links = {} :: { any },
-        Meters = {} :: { any },
-        Character = nil :: any,
-        Shot = nil :: any,
+        Links = {},
+        Meters = {},
+        Character = nil,
+        Shot = nil,
         LastAuto = -math.huge,
         LastPress = -math.huge,
         IdleAt = 0,
-        LostAt = nil :: any,
-        Warned = {} :: Map,
-        Press = nil :: any,
-        Held = nil :: any,
+        LostAt = nil,
+        Warned = {},
+        Press = nil,
+        Held = nil,
         Own = false,
         Armed = false,
         HasBall = false,
         HoldOk = false,
-        KeyDown = nil :: any,
-        LastKind = nil :: any,
+        KeyDown = nil,
+        LastKind = nil,
         Hooked = false,
         HookBound = false,
-        HookMode = nil :: any,
+        HookMode = nil,
         TriedHook = false,
         Binding = false,
         HookCheck = 0,
-        HookFailed = nil :: any,
+        HookFailed = nil,
         Stopped = false,
-        Feedback = nil :: any,
+        Feedback = nil,
         Stats = { Total = 0, Perfect = 0, Streak = 0, Last = "-" },
-        Rates = {} :: { [string]: number },
-        Searches = {} :: Map,
+        Rates = {},
+        Searches = {},
         Migrated = false,
-        StatsText = nil :: any,
+        StatsText = nil,
         ServerDown = false,
         TeamBallAt = -math.huge,
-        TapConvert = nil :: any,
+        TapConvert = nil,
         FakeOn = false,
-        PressSent = nil :: any,
-        ShotSeenAt = nil :: any,
-        PlantUntil = nil :: any,
-        PlantRestore = nil :: any,
+        PressSent = nil,
+        ShotSeenAt = nil,
+        PlantUntil = nil,
+        PlantRestore = nil,
     }, AutoGreen)
 end
 
-function AutoGreen.ignore(self: any): number
+function AutoGreen.ignore(self)
     local value = tonumber(self.Read("IgnoreContest")) or 0
     return math.clamp(value / 100, 0, 1)
 end
 
-function AutoGreen.seesCalls(self: any): boolean
+function AutoGreen.seesCalls(self)
     return self.HookBound == true
 end
 
-function AutoGreen.status(self: any): string
+function AutoGreen.status(self)
     if not Court.input("Shoot") then
         return "Auto Green: Not supported"
     end
@@ -21425,11 +21425,11 @@ local BIAS_LIMIT = 0.08
 local BIAS_KEEP = 0.97
 local CALIBRATION = { [1] = 0.018, [2] = 0.009, [3] = 0.0035, [6] = -0.0035, [7] = -0.009, [8] = -0.018 }
 
-local function rateKey(kind: string, scale: number?): string
+local function rateKey(kind, scale)
     return kind .. "/" .. tostring(math.floor((scale or 1) * 100 + 0.5))
 end
 
-local function currentPing(): number
+local function currentPing()
     local ping = Court.PingSteady
     if type(ping) ~= "number" or ping ~= ping then
         return Court.Ping
@@ -21437,7 +21437,7 @@ local function currentPing(): number
     return ping
 end
 
-function AutoGreen.pingLead(self: any): number
+function AutoGreen.pingLead(self)
     local ping = currentPing()
     local read = self.Read
     if read("AutoPing") == false then
@@ -21446,14 +21446,14 @@ function AutoGreen.pingLead(self: any): number
     return math.max(0, ping - PING_FLOOR)
 end
 
-function AutoGreen.migrate(self: any)
+function AutoGreen.migrate(self)
     self.Migrated = true
     local store = learned()
     if store[VERSION_KEY] == STORE_VERSION then
         return
     end
     store[PING_KEY] = nil
-    local keys: { string } = {}
+    local keys = {}
     for key, value in store do
         if type(key) == "string" and string.sub(key, 1, 1) == "~" and type(value) == "number" then
             table.insert(keys, key)
@@ -21466,7 +21466,7 @@ function AutoGreen.migrate(self: any)
     Env.writeJson(PEAK_FILE, store)
 end
 
-function AutoGreen.expectsPass(self: any): boolean
+function AutoGreen.expectsPass(self)
     local now = os.clock()
     if Court.FoeBall or Court.FoeHeld or now - (self.FoeBallAt or -math.huge) < 1.5 then
         return false
@@ -21478,7 +21478,7 @@ function AutoGreen.expectsPass(self: any): boolean
     return root ~= nil and Court.ballNear(root.Position, 12) == true
 end
 
-function AutoGreen.plant(self: any, mine: any)
+function AutoGreen.plant(self, mine)
     if self.Read("PlantedShot") ~= true or self.DunkPress == true then
         return
     end
@@ -21496,8 +21496,8 @@ function AutoGreen.plant(self: any, mine: any)
     end
 end
 
-function AutoGreen.physics(self: any)
-    local limit: number? = self.PlantUntil
+function AutoGreen.physics(self)
+    local limit = self.PlantUntil
     if not limit then
         return
     end
@@ -21522,11 +21522,11 @@ function AutoGreen.physics(self: any)
     end
 end
 
-function AutoGreen.onDribble(self: any)
+function AutoGreen.onDribble(self)
     if self.Press == nil or self.KeyDown == true then
         return
     end
-    local shot: any = self.Shot
+    local shot = self.Shot
     if shot and shot.Fired then
         return
     end
@@ -21537,20 +21537,20 @@ function AutoGreen.onDribble(self: any)
     self:settle()
 end
 
-function AutoGreen.allowed(self: any): boolean
+function AutoGreen.allowed(self)
     return true
 end
 
-function AutoGreen.peak(self: any, kind: string): number?
+function AutoGreen.peak(self, kind)
     local value = Config.PEAKS[kind] or learned()[kind]
     return if type(value) == "number" then value else nil
 end
 
-function AutoGreen.canHold(self: any): boolean
+function AutoGreen.canHold(self)
     return self:allowed()
 end
 
-function AutoGreen.fire(self: any, args: Map): boolean
+function AutoGreen.fire(self, args)
     local remote = Court.input("Shoot")
     if not remote then
         if not self.Warned.Remote then
@@ -21562,7 +21562,7 @@ function AutoGreen.fire(self: any, args: Map): boolean
     return Court.send(remote, args)
 end
 
-function AutoGreen.send(self: any)
+function AutoGreen.send(self)
     self.Planned = self.NextPlan
     self.NextPlan = nil
     self.Swallow = self.KeyDown == true
@@ -21570,7 +21570,7 @@ function AutoGreen.send(self: any)
     self.Held = nil
     self.Own = false
     self.LostAt = nil
-    local shot: any = self.Shot
+    local shot = self.Shot
     if shot then
         shot.Fired = true
     end
@@ -21584,7 +21584,7 @@ function AutoGreen.send(self: any)
     end
 end
 
-function AutoGreen.settle(self: any)
+function AutoGreen.settle(self)
     if self.Held ~= nil then
         self:send()
     else
@@ -21594,13 +21594,13 @@ function AutoGreen.settle(self: any)
     end
 end
 
-function AutoGreen.release(self: any)
-    local shot: any = self.Shot
+function AutoGreen.release(self)
+    local shot = self.Shot
     if not shot or shot.Fired then
         return
     end
-    local press: number? = self.Press
-    local sent: number? = self.PressSent
+    local press = self.Press
+    local sent = self.PressSent
     if press and self.Own ~= true and sent and sent < press and press - sent < 1 then
         press = sent
     end
@@ -21623,7 +21623,7 @@ function AutoGreen.release(self: any)
     self:send()
 end
 
-function AutoGreen.onPress(self: any)
+function AutoGreen.onPress(self)
     local read = self.Read
     if self.Stopped or read("AutoGreen") ~= true then
         return
@@ -21636,7 +21636,7 @@ function AutoGreen.onPress(self: any)
         return
     end
     self.EarlyAt = nil
-    local shot: any = self.Shot
+    local shot = self.Shot
     if shot and shot.Fired then
         return
     end
@@ -21658,7 +21658,7 @@ function AutoGreen.onPress(self: any)
     self:plant(mine)
 end
 
-function AutoGreen.begin(self: any, useSpace: boolean?, force: boolean?): boolean
+function AutoGreen.begin(self, useSpace, force)
     if self.Stopped or self.Read("AutoGreen") ~= true or self.Press ~= nil then
         return false
     end
@@ -21683,11 +21683,11 @@ function AutoGreen.begin(self: any, useSpace: boolean?, force: boolean?): boolea
     return true
 end
 
-function AutoGreen.earlyWindow(self: any): number
+function AutoGreen.earlyWindow(self)
     return math.max(0.3, math.min(Court.Ping, 0.6) + 0.15)
 end
 
-function AutoGreen.holding(self: any): boolean
+function AutoGreen.holding(self)
     if self.Armed ~= true then
         return false
     end
@@ -21701,7 +21701,7 @@ function AutoGreen.holding(self: any): boolean
     return self.Press ~= nil and self.HoldOk == true
 end
 
-function AutoGreen.shootCall(self: any, data: any): boolean
+function AutoGreen.shootCall(self, data)
     if type(data) ~= "table" then
         return false
     end
@@ -21750,7 +21750,7 @@ function AutoGreen.shootCall(self: any, data: any): boolean
     return false
 end
 
-function AutoGreen.convertsTap(self: any, data: any): boolean
+function AutoGreen.convertsTap(self, data)
     if self.Armed ~= true or self.HasBall ~= true or rawget(data, "Input") ~= "E" then
         return false
     end
@@ -21764,51 +21764,51 @@ function AutoGreen.convertsTap(self: any, data: any): boolean
     return self.Read("TapShoot") == true
 end
 
-function AutoGreen.pressed(self: any)
+function AutoGreen.pressed(self)
     if self.Press == nil and self.Held == nil and self.PressPending ~= true then
         self.PressSent = os.clock()
     end
 end
 
-function AutoGreen.fakes(self: any): boolean
+function AutoGreen.fakes(self)
     if self.FakeOn ~= true or self.Own == true or self.DunkPress == true or self.Held ~= nil then
         return false
     end
-    local sent: number? = self.PressSent
+    local sent = self.PressSent
     if not sent or (self.Press == nil and self.PressPending ~= true) then
         return false
     end
-    local start: number = sent
-    local seen: number? = self.ShotSeenAt
+    local start = sent
+    local seen = self.ShotSeenAt
     if seen and seen > sent then
         start = math.max(sent, seen - math.min(Court.Ping, 0.6))
     end
     return os.clock() - start < FAKE_WINDOW
 end
 
-function AutoGreen.fake(self: any)
+function AutoGreen.fake(self)
     self.PressPending = false
     self.ServerDown = false
     self:passed()
 end
 
-function AutoGreen.passed(self: any)
+function AutoGreen.passed(self)
     if self.Held == nil then
         self.Press = nil
         self.LostAt = nil
     end
 end
 
-function AutoGreen.sample(self: any, character: any)
+function AutoGreen.sample(self, character)
     if character ~= self.Character then
         return
     end
-    local offset: any = character:GetAttribute("meterOffset")
+    local offset = character:GetAttribute("meterOffset")
     local kindOf = typeof(offset)
     if kindOf ~= "Vector2" then
         return
     end
-    local value: number = -math.abs(offset.X) - math.abs(offset.Y)
+    local value = -math.abs(offset.X) - math.abs(offset.Y)
     local action = character:GetAttribute("Action")
     if not liveShot(character, action, self.Meters) then
         self.Shot = nil
@@ -21816,9 +21816,9 @@ function AutoGreen.sample(self: any, character: any)
     end
     local now = os.clock()
     local read = self.Read
-    local shot: any = self.Shot
+    local shot = self.Shot
     if not shot then
-        local sloppy: number? = nil
+        local sloppy = nil
         if math.random() > (read("PerfectChance") or 100) / 100 then
             sloppy = (if math.random() < 0.5 then -1 else 1) * (0.04 + math.random() * 0.05)
         end
@@ -21844,7 +21844,7 @@ function AutoGreen.sample(self: any, character: any)
     if value < shot.Low then
         shot.Low = value
     end
-    local previous: number = shot.Previous or shot.V0
+    local previous = shot.Previous or shot.V0
     shot.Previous = value
     if not shot.Fired and value > -0.35 and value - previous > 0.3 then
         self.Shot = nil
@@ -21893,7 +21893,7 @@ function AutoGreen.sample(self: any, character: any)
         end
         return
     end
-    local kind: string = shot.Kind or self:packetKind(shot) or meterKind(character, self.Meters) or ""
+    local kind = shot.Kind or self:packetKind(shot) or meterKind(character, self.Meters) or ""
     if kind ~= "" and not shot.Kind then
         local store = learned()
         if store["@last"] ~= kind then
@@ -21935,20 +21935,20 @@ function AutoGreen.sample(self: any, character: any)
     shot.Fresh = true
 end
 
-function AutoGreen.packetKind(self: any, shot: any): string?
-    local at: number? = self.PacketAt
+function AutoGreen.packetKind(self, shot)
+    local at = self.PacketAt
     if at and math.abs(at - shot.T0) < 1 then
         return self.PacketKind
     end
     return nil
 end
 
-function AutoGreen.plan(self: any, now: number)
-    local shot: any = self.Shot
+function AutoGreen.plan(self, now)
+    local shot = self.Shot
     shot.Fresh = false
-    local value: number = shot.Latest
-    local peak: number = shot.Peak
-    local kind: string = shot.Kind
+    local value = shot.Latest
+    local peak = shot.Peak
+    local kind = shot.Kind
     local read = self.Read
     local elapsed = now - shot.T0
     if not shot.N then
@@ -21962,11 +21962,11 @@ function AutoGreen.plan(self: any, now: number)
     local speed = (value - shot.V0) / elapsed
     local level = value
     local spread = shot.N * shot.Stt - shot.St * shot.St
-    local scale: number = shot.Scale or 1
+    local scale = shot.Scale or 1
     local key = rateKey(kind, scale)
     local saved = learned()["#" .. key]
-    local base: number? = self.Rates[key] or (if type(saved) == "number" then saved else nil)
-    local known: number? = if base then base * scale else nil
+    local base = self.Rates[key] or (if type(saved) == "number" then saved else nil)
+    local known = if base then base * scale else nil
     if shot.N >= 6 and spread > 1e-9 then
         speed = (shot.N * shot.Stv - shot.St * shot.Sv) / spread
         level = (shot.Sv - speed * shot.St) / shot.N + speed * elapsed
@@ -22004,7 +22004,7 @@ function AutoGreen.plan(self: any, now: number)
     end
 end
 
-function AutoGreen.learnRate(self: any, shot: any)
+function AutoGreen.learnRate(self, shot)
     local n = shot.Ln
     local spread = n * shot.Ltt - shot.Lt * shot.Lt
     if spread <= 1e-9 then
@@ -22014,11 +22014,11 @@ function AutoGreen.learnRate(self: any, shot: any)
     if speed >= -0.05 then
         return
     end
-    local kind: string = shot.Kind
+    local kind = shot.Kind
     local measured = speed / (shot.Scale or 1)
     local key = rateKey(kind, shot.Scale)
     local saved = learned()["#" .. key]
-    local base: number? = self.Rates[key] or (if type(saved) == "number" then saved else nil)
+    local base = self.Rates[key] or (if type(saved) == "number" then saved else nil)
     self.Rates[key] = if base then base + (measured - base) * 0.2 else measured
     shot.NewRate = self.Rates[key]
     shot.RateKey = key
@@ -22027,7 +22027,7 @@ function AutoGreen.learnRate(self: any, shot: any)
     Env.writeJson(PEAK_FILE, store)
 end
 
-function AutoGreen.variant(self: any, shot: any, kind: string): string
+function AutoGreen.variant(self, shot, kind)
     if shot.Variant == nil and self.VariantAt and math.abs(self.VariantAt - shot.T0) < 1 then
         shot.Variant = self.Variant
     end
@@ -22038,7 +22038,7 @@ function AutoGreen.variant(self: any, shot: any, kind: string): string
     return kind .. "@" .. tostring(math.floor(size * 20 + 0.5))
 end
 
-function AutoGreen.bias(self: any, key: string): number
+function AutoGreen.bias(self, key)
     if self.Read("AutoCalibrate") == false then
         return 0
     end
@@ -22054,11 +22054,11 @@ function AutoGreen.bias(self: any, key: string): number
     return if type(value) == "number" then value else 0
 end
 
-function AutoGreen.calibrate(self: any, kind: string?, timing: number)
+function AutoGreen.calibrate(self, kind, timing)
     if not kind or kind == "" or self.Read("AutoCalibrate") == false then
         return
     end
-    local search: any = self.Searches[kind]
+    local search = self.Searches[kind]
     if timing == TIMING_PERFECT then
         if search then
             search.Count, search.Turns = 0, 0
@@ -22074,7 +22074,7 @@ function AutoGreen.calibrate(self: any, kind: string?, timing: number)
         search = { Side = if stored > 0.002 then -1 else 1, Count = 0, Turns = 0 }
         self.Searches[kind] = search
     end
-    local value: number
+    local value
     if step then
         value = stored * BIAS_KEEP + step
         search.Side = math.sign(step)
@@ -22093,10 +22093,10 @@ function AutoGreen.calibrate(self: any, kind: string?, timing: number)
     Env.writeJson(PEAK_FILE, store)
 end
 
-function AutoGreen.resetCalibration(self: any)
+function AutoGreen.resetCalibration(self)
     table.clear(self.Searches)
     local store = learned()
-    local keys: { string } = {}
+    local keys = {}
     for key, value in store do
         if type(key) == "string" and key ~= VERSION_KEY and (string.sub(key, 1, 1) == "~" or type(value) == "number") then
             table.insert(keys, key)
@@ -22109,10 +22109,10 @@ function AutoGreen.resetCalibration(self: any)
     pcall(self.Notify, if saved then "Calibration reset" else "Calibration reset, could not save the file")
 end
 
-function AutoGreen.rated(self: any, timing: number)
-    local shot: any = self.Shot
+function AutoGreen.rated(self, timing)
+    local shot = self.Shot
     local mine = os.clock() - self.LastAuto < 2
-    local plan: any = self.Planned
+    local plan = self.Planned
     self.Planned = nil
     if mine and plan and plan.Clean and plan.Kind then
         self:calibrate(plan.Kind, timing)
@@ -22142,7 +22142,7 @@ function AutoGreen.rated(self: any, timing: number)
     end
 end
 
-function AutoGreen.detach(self: any)
+function AutoGreen.detach(self)
     for _, link in self.Links do
         pcall(link.Disconnect, link)
     end
@@ -22155,15 +22155,15 @@ function AutoGreen.detach(self: any)
     self.Shot = nil
 end
 
-function AutoGreen.attach(self: any, character: any)
+function AutoGreen.attach(self, character)
     self:detach()
     if not character or self.Stopped then
         return
     end
     self.Character = character
-    local links: { any } = self.Links
-    local meters: { any } = self.Meters
-    local function consider(descendant: any)
+    local links = self.Links
+    local meters = self.Meters
+    local function consider(descendant)
         if descendant:IsA("BillboardGui") and not table.find(meters, descendant) then
             table.insert(meters, descendant)
         end
@@ -22180,7 +22180,7 @@ function AutoGreen.attach(self: any, character: any)
         end
     end))
     table.insert(links, character:GetAttributeChangedSignal("ReleasedShot"):Connect(function()
-        local shot: any = self.Shot
+        local shot = self.Shot
         if shot and self.Character == character and character:GetAttribute("ReleasedShot") == true then
             shot.ReleasedAt = os.clock()
         end
@@ -22191,7 +22191,7 @@ function AutoGreen.attach(self: any, character: any)
     end
 end
 
-function AutoGreen.step(self: any, now: number, dt: number)
+function AutoGreen.step(self, now, dt)
     local on = self.Read("AutoGreen") == true
     local action0 = Court.Action
     local character = Court.Mine
@@ -22206,7 +22206,7 @@ function AutoGreen.step(self: any, now: number, dt: number)
         Hook.drain()
     end
     self.FrameDt = math.min(dt, 0.1)
-    local watch: any = self.WatchHook
+    local watch = self.WatchHook
     if watch then
         watch.Sum += dt
         watch.Count += 1
@@ -22238,7 +22238,7 @@ function AutoGreen.step(self: any, now: number, dt: number)
     if Court.FoeBall then
         self.FoeBallAt = now
     end
-    local convert: any = self.TapConvert
+    local convert = self.TapConvert
     if convert then
         self.TapConvert = nil
         local started = false
@@ -22253,7 +22253,7 @@ function AutoGreen.step(self: any, now: number, dt: number)
             self.ServerDown = false
         end
     end
-    local early: number? = self.EarlyAt
+    local early = self.EarlyAt
     if early then
         if now - early > self:earlyWindow() or (self.KeyDown ~= true and self.Held == nil) or not on then
             self.EarlyAt = nil
@@ -22296,7 +22296,7 @@ function AutoGreen.step(self: any, now: number, dt: number)
     end
     local action = action0
     local live = character ~= nil and liveShot(character, action, self.Meters)
-    local shot: any = self.Shot
+    local shot = self.Shot
     if shot then
         if not live or (shot.ReleasedAt and now - shot.ReleasedAt >= 1.5) then
             self.Shot = nil
@@ -22306,7 +22306,7 @@ function AutoGreen.step(self: any, now: number, dt: number)
             if shot.Fresh then
                 self:plan(now)
             end
-            local at: number? = if shot.Fired then nil else shot.ReleaseAt
+            local at = if shot.Fired then nil else shot.ReleaseAt
             if at then
                 if now + math.min(dt, 0.05) * 0.5 >= at then
                     self:release()
@@ -22316,7 +22316,7 @@ function AutoGreen.step(self: any, now: number, dt: number)
             end
         end
     end
-    local press: number? = self.Press
+    local press = self.Press
     if press then
         if not on or not character then
             self:settle()
@@ -22342,7 +22342,7 @@ function AutoGreen.step(self: any, now: number, dt: number)
             end
             if action == "Dunking" and self.Held ~= nil then
                 self.DunkSince = self.DunkSince or now
-                local planned: any = self.Shot
+                local planned = self.Shot
                 local cap = if planned and planned.ReleaseAt and not planned.Fired then 1.8 else 0.9
                 if now - self.DunkSince >= cap then
                     self.DunkSince = nil
@@ -22361,15 +22361,15 @@ function AutoGreen.step(self: any, now: number, dt: number)
     end
 end
 
-function AutoGreen.greenWindow(self: any, now: number): boolean
-    local shot: any = self.Shot
+function AutoGreen.greenWindow(self, now)
+    local shot = self.Shot
     if shot and not shot.Fired and shot.ReleaseAt and math.abs(shot.ReleaseAt - now) <= 0.08 then
         return true
     end
     return now - self.LastAuto < 0.35
 end
 
-function AutoGreen.hook(self: any, allowHook: boolean?)
+function AutoGreen.hook(self, allowHook)
     if self.Stopped or self.Binding or self.HookBound then
         return
     end
@@ -22398,7 +22398,7 @@ function AutoGreen.hook(self: any, allowHook: boolean?)
     end
 end
 
-function AutoGreen.bind(self: any)
+function AutoGreen.bind(self)
     task.spawn(function()
         local folder = Court.service("InterfaceService")
         local waited = 0
@@ -22413,7 +22413,7 @@ function AutoGreen.bind(self: any)
         if not ok or not remote or self.Stopped then
             return
         end
-        self.Feedback = remote.OnClientEvent:Connect(function(character: any, _: any, timing: any)
+        self.Feedback = remote.OnClientEvent:Connect(function(character, _, timing)
             if character ~= nil and character == self.Character then
                 local index = tonumber(timing)
                 if index then
@@ -22431,7 +22431,7 @@ function AutoGreen.bind(self: any)
         if self.Registered then
             pcall(self.Registered.Disconnect, self.Registered)
         end
-        self.Registered = packet.OnClientEvent:Connect(function(character: any, meter: any, size: any)
+        self.Registered = packet.OnClientEvent:Connect(function(character, meter, size)
             if character == nil or character ~= self.Character then
                 return
             end
@@ -22446,7 +22446,7 @@ function AutoGreen.bind(self: any)
     end)
 end
 
-function AutoGreen.shutdown(self: any)
+function AutoGreen.shutdown(self)
     self.Stopped = true
     self.Armed = false
     self.HasBall = false
@@ -22478,13 +22478,13 @@ return AutoGreen
 end
 modules["autopass"] = function(...)
 
-local import: (string) -> any = ...
-local Court: typeof(require("./court")) = import("court")
+local import = ...
+local Court = import("court")
 
 local AutoPass = {}
 AutoPass.__index = AutoPass
 
-type Map = { [string]: any }
+
 
 local COOLDOWN = 1.5
 local RETRY = 0.15
@@ -22494,7 +22494,7 @@ local REACT_MAX = 0.4
 
 local random = Random.new()
 
-local function retarget(value: any, context: Map, depth: number): any
+local function retarget(value, context, depth)
     local target, mine = context.Target, context.Mine
     local folder = mine.Parent
     if typeof(value) == "Instance" then
@@ -22514,7 +22514,7 @@ local function retarget(value: any, context: Map, depth: number): any
     end
     local kind = typeof(value)
     if kind == "Vector3" then
-        local vector: any = value
+        local vector = value
         local theirs = Court.root(target)
         if theirs and vector.Magnitude > 2 then
             return theirs.Position
@@ -22535,38 +22535,38 @@ local function retarget(value: any, context: Map, depth: number): any
     return value
 end
 
-local function adapt(args: any, context: Map): any
+local function adapt(args, context)
     return retarget(args, context, 0)
 end
 
-local FORMS: { (any) -> ...any } = {
-    function(context: any): ...any
+local FORMS = {
+    function(context)
         return { Player = context.Target.Name, PassType = 1 }
     end,
-    function(context: any): ...any
+    function(context)
         return context.Target
     end,
-    function(context: any): ...any
+    function(context)
         return context.Target.Name
     end,
 }
 
-local function passing(context: Map): boolean
+local function passing(context)
     local mine = context.Mine
     return mine.Parent ~= nil and mine:GetAttribute("Action") == "Passing"
 end
 
-function AutoPass.new(read: (string) -> any): any
-    return setmetatable({ Read = read, Last = -math.huge, Since = nil :: number?, React = REACT_MIN, Context = {} :: Map }, AutoPass)
+function AutoPass.new(read)
+    return setmetatable({ Read = read, Last = -math.huge, Since = nil, React = REACT_MIN, Context = {} }, AutoPass)
 end
 
-local function pick(here: Vector3, openRange: number): any?
-    local best: any? = nil
+local function pick(here, openRange)
+    local best = nil
     local bestScore = -math.huge
     local chars, roots, foe = Court.Chars, Court.Roots, Court.Foe
     for index = 1, Court.Count do
         if not foe[index] then
-            local theirs: Vector3 = roots[index].Position
+            local theirs = roots[index].Position
             local distance = (theirs - here).Magnitude
             if distance >= 6 and distance <= 60 then
                 local open = Court.nearestFoe(theirs)
@@ -22584,7 +22584,7 @@ local function pick(here: Vector3, openRange: number): any?
     return best
 end
 
-function AutoPass.step(self: any, now: number)
+function AutoPass.step(self, now)
     local read = self.Read
     if read("AutoPass") ~= true or now - self.Last < COOLDOWN then
         self.Since = nil
@@ -22603,7 +22603,7 @@ function AutoPass.step(self: any, now: number)
         self.Since = nil
         return
     end
-    local here: Vector3 = root.Position
+    local here = root.Position
     if Court.nearestFoe(here) > (read("PassPressure") or 6) then
         self.Since = nil
         return
@@ -22624,7 +22624,7 @@ function AutoPass.step(self: any, now: number)
         return
     end
     self.Last = now
-    local context: Map = self.Context
+    local context = self.Context
     context.Target = target
     context.Mine = mine
     context.Root = root
@@ -22635,8 +22635,8 @@ return AutoPass
 end
 modules["autorebound"] = function(...)
 
-local import: (string) -> any = ...
-local Court: typeof(require("./court")) = import("court")
+local import = ...
+local Court = import("court")
 
 local AutoRebound = {}
 AutoRebound.__index = AutoRebound
@@ -22647,11 +22647,11 @@ local REACT_MAX = 0.2
 
 local random = Random.new()
 
-function AutoRebound.new(read: (string) -> any): any
-    return setmetatable({ Read = read, Last = -math.huge, Since = nil :: number?, React = REACT_MIN }, AutoRebound)
+function AutoRebound.new(read)
+    return setmetatable({ Read = read, Last = -math.huge, Since = nil, React = REACT_MIN }, AutoRebound)
 end
 
-local function ready(self: any): boolean
+local function ready(self)
     local root = Court.Root
     local mine = Court.Mine
     if not root or not mine or Court.HasBall or Court.TeamBall or Court.FoeBall or Court.Dead or Court.HandsOff then
@@ -22665,9 +22665,9 @@ local function ready(self: any): boolean
     if not ball then
         return false
     end
-    local where: Vector3 = ball.Position
-    local velocity: Vector3 = Court.velocity(ball)
-    local offset: Vector3 = where - root.Position
+    local where = ball.Position
+    local velocity = Court.velocity(ball)
+    local offset = where - root.Position
     local high = offset.Y
     if math.sqrt(offset.X * offset.X + offset.Z * offset.Z) > (self.Read("ReboundRange") or 8) or high < 2 or high > 12 or velocity.Y > 4 then
         return false
@@ -22683,7 +22683,7 @@ local function ready(self: any): boolean
     return true
 end
 
-function AutoRebound.step(self: any, now: number)
+function AutoRebound.step(self, now)
     if self.Read("AutoRebound") ~= true or now - self.Last < COOLDOWN or not ready(self) then
         self.Since = nil
         return
@@ -22710,8 +22710,8 @@ return AutoRebound
 end
 modules["autoshoot"] = function(...)
 
-local import: (string) -> any = ...
-local Court: typeof(require("./court")) = import("court")
+local import = ...
+local Court = import("court")
 
 local AutoShoot = {}
 AutoShoot.__index = AutoShoot
@@ -22731,29 +22731,29 @@ local DEAD_STEPS = 4
 
 local random = Random.new()
 
-function AutoShoot.new(read: (string) -> any, autoGreen: any): any
+function AutoShoot.new(read, autoGreen)
     return setmetatable({
         Read = read,
         AutoGreen = autoGreen,
-        AutoDunk = nil :: any,
-        Defense = nil :: any,
-        Contest = nil :: any,
+        AutoDunk = nil,
+        Defense = nil,
+        Contest = nil,
         Last = -math.huge,
         Hot = false,
-        Since = nil :: number?,
-        GroundAt = nil :: number?,
+        Since = nil,
+        GroundAt = nil,
         Jitter = 0,
         Fired = false,
         Started = false,
         Left = false,
-        PressAt = nil :: number?,
-        IdleAt = nil :: number?,
+        PressAt = nil,
+        IdleAt = nil,
         Stale = false,
         Misses = 0,
     }, AutoShoot)
 end
 
-local function target(root: any, range: number, attack: any?): (any?, number)
+local function target(root, range, attack)
     local near, closest = Court.rimDistance(root.Position)
     if not near or not closest or (attack and closest ~= attack) then
         return nil, math.huge
@@ -22771,11 +22771,11 @@ local function target(root: any, range: number, attack: any?): (any?, number)
     return nil, math.huge
 end
 
-local READY: { [string]: boolean } = { [""] = true, Dribbling = true, PickingUp = true, Rebounding = true, CatchingPass = true, PassTransition = true }
-local SHOTS: { [string]: boolean } = { Shooting = true, Dunking = true, ContactLayup = true, ClutchLayup = true, Layup = true, MovingShot = true }
-local SHAKEN: { [string]: boolean } = { [""] = true, Pushing = true }
+local READY = { [""] = true, Dribbling = true, PickingUp = true, Rebounding = true, CatchingPass = true, PassTransition = true }
+local SHOTS = { Shooting = true, Dunking = true, ContactLayup = true, ClutchLayup = true, Layup = true, MovingShot = true }
+local SHAKEN = { [""] = true, Pushing = true }
 
-local function carrying(mine: any): boolean
+local function carrying(mine)
     local folder = mine:FindFirstChild("Attributes")
     local inner = if folder then folder:FindFirstChild("Basketball") else nil
     if inner and inner:IsA("ObjectValue") and inner.Value ~= nil then
@@ -22789,7 +22789,7 @@ local function carrying(mine: any): boolean
     return carried ~= nil and carried ~= false and carried ~= ""
 end
 
-function AutoShoot.clear(self: any)
+function AutoShoot.clear(self)
     self.Fired = false
     self.Started = false
     self.Left = false
@@ -22799,7 +22799,7 @@ function AutoShoot.clear(self: any)
     self.Stale = false
 end
 
-function AutoShoot.dead(self: any, now: number, mine: any): boolean
+function AutoShoot.dead(self, now, mine)
     local press = self.PressAt
     if not press or self.Started then
         return false
@@ -22814,7 +22814,7 @@ function AutoShoot.dead(self: any, now: number, mine: any): boolean
     return now - press >= window and now - self.IdleAt >= window * 0.5
 end
 
-function AutoShoot.latch(self: any, now: number, mine: any?, real: boolean)
+function AutoShoot.latch(self, now, mine, real)
     if not self.Fired then
         return
     end
@@ -22866,7 +22866,7 @@ function AutoShoot.latch(self: any, now: number, mine: any?, real: boolean)
     end
 end
 
-local function grounded(mine: any, root: any): boolean
+local function grounded(mine, root)
     local humanoid = Court.humanoid(mine)
     if humanoid and humanoid.FloorMaterial == Enum.Material.Air and math.abs(root.AssemblyLinearVelocity.Y) > 2 then
         return false
@@ -22874,7 +22874,7 @@ local function grounded(mine: any, root: any): boolean
     return true
 end
 
-function AutoShoot.reset(self: any)
+function AutoShoot.reset(self)
     self.Since = nil
     self.GroundAt = nil
     self.StillAt = nil
@@ -22882,7 +22882,7 @@ function AutoShoot.reset(self: any)
     self.Hot = false
 end
 
-function AutoShoot.step(self: any, now: number)
+function AutoShoot.step(self, now)
     local read = self.Read
     if read("AutoShoot") ~= true or read("AutoGreen") ~= true then
         self:reset()
@@ -23001,29 +23001,29 @@ return AutoShoot
 end
 modules["ballmagnet"] = function(...)
 
-local import: (string) -> any = ...
-local Court: typeof(require("./court")) = import("court")
-local Drive: typeof(require("./drive")) = import("drive")
+local import = ...
+local Court = import("court")
+local Drive = import("drive")
 
 local BallMagnet = {}
 BallMagnet.__index = BallMagnet
 
-local BUSY: { [string]: boolean } = { Passing = true, CatchingPass = true, AwaitingPass = true, PassTransition = true, CatchingLob = true, Shooting = true, Inbounding = true, Gathering = true }
+local BUSY = { Passing = true, CatchingPass = true, AwaitingPass = true, PassTransition = true, CatchingLob = true, Shooting = true, Inbounding = true, Gathering = true }
 local SPRINT_BONUS = 3.35
 local SLOW = 6
 
-function BallMagnet.new(read: (string) -> any): any
+function BallMagnet.new(read)
     return setmetatable({ Read = read, Chasing = false, LastBusy = -math.huge, LastLive = -math.huge }, BallMagnet)
 end
 
-local function busy(action: any): boolean
+local function busy(action)
     if type(action) ~= "string" then
         return false
     end
     return BUSY[action] == true or string.find(action, "Inbound", 1, true) ~= nil
 end
 
-local function inFlight(): boolean
+local function inFlight()
     if busy(Court.Action) then
         return true
     end
@@ -23036,14 +23036,14 @@ local function inFlight(): boolean
     return false
 end
 
-function BallMagnet.stop(self: any)
+function BallMagnet.stop(self)
     if self.Chasing then
         self.Chasing = false
         Drive.clear("Magnet")
     end
 end
 
-function BallMagnet.step(self: any, now: number)
+function BallMagnet.step(self, now)
     if self.Read("BallMagnet") ~= true then
         self:stop()
         return
@@ -23066,9 +23066,9 @@ function BallMagnet.step(self: any, now: number)
         self:stop()
         return
     end
-    local here: Vector3 = root.Position
-    local where: Vector3 = ball.Position
-    local velocity: Vector3 = Court.velocity(ball)
+    local here = root.Position
+    local where = ball.Position
+    local velocity = Court.velocity(ball)
     if velocity.Magnitude < 1 and not self.Chasing and now - self.LastLive > 1.5 then
         return
     end
@@ -23100,7 +23100,7 @@ function BallMagnet.step(self: any, now: number)
     Drive.set("Magnet", Vector3.new(where.X + velocity.X * 0.15, here.Y, where.Z + velocity.Z * 0.15), speed, true, false)
 end
 
-function BallMagnet.shutdown(self: any)
+function BallMagnet.shutdown(self)
     self:stop()
 end
 
@@ -23113,7 +23113,7 @@ local Changelog = {}
 Changelog.VERSION = "1.2.4"
 Changelog.DATE = "November 27, 2026"
 
-type Group = { Mode: string, Added: { string }?, Changed: { string }?, Removed: { string }?, Fixed: { string }? }
+
 
 Changelog.GROUPS = {
     {
@@ -23139,7 +23139,7 @@ Changelog.GROUPS = {
             "Small speed and memory improvements with the UI and pb script",
         },
     },
-} :: { Group }
+}
 
 Changelog.HISTORY = {
     {
@@ -23305,9 +23305,9 @@ return Changelog
 end
 modules["combo"] = function(...)
 
-local import: (string) -> any = ...
-local Config: typeof(require("./config")) = import("config")
-local Court: typeof(require("./court")) = import("court")
+local import = ...
+local Config = import("config")
+local Court = import("court")
 
 local Combo = {}
 Combo.__index = Combo
@@ -23323,23 +23323,23 @@ local ONCE_WAIT = 1.2
 
 local random = Random.new()
 
-function Combo.new(read: (string) -> any, set: ((string, any) -> ())?): any
-    return setmetatable({ Read = read, Set = set, Index = 0, WaitUntil = 0, Seen = true, Done = false, FreeAt = nil :: number?, Rest = false, Gap = GAP_MIN, Once = nil :: number? }, Combo)
+function Combo.new(read, set)
+    return setmetatable({ Read = read, Set = set, Index = 0, WaitUntil = 0, Seen = true, Done = false, FreeAt = nil, Rest = false, Gap = GAP_MIN, Once = nil }, Combo)
 end
 
-function Combo.reset(self: any)
+function Combo.reset(self)
     self.Index = 0
     self.Rest = false
     self.FreeAt = nil
 end
 
-function Combo.playOnce(self: any)
+function Combo.playOnce(self)
     self.Once = os.clock()
     self.Done = false
     self:reset()
 end
 
-function Combo.finish(self: any)
+function Combo.finish(self)
     self.Done = false
     self:reset()
     if self.Once then
@@ -23352,10 +23352,10 @@ function Combo.finish(self: any)
     end
 end
 
-function Combo.step(self: any, now: number)
+function Combo.step(self, now)
     local read = self.Read
     local mine, root = Court.Mine, Court.Root
-    local once: number? = self.Once
+    local once = self.Once
     local looping = read("DribbleCombo") == true
     if not looping and not once then
         self.Done = false
@@ -23375,7 +23375,7 @@ function Combo.step(self: any, now: number)
         stop()
         return
     end
-    local here: Vector3 = root.Position
+    local here = root.Position
     local rimDistance = Court.rimDistance(here)
     if rimDistance and rimDistance < RIM_CLEAR then
         stop()
@@ -23405,7 +23405,7 @@ function Combo.step(self: any, now: number)
         self:finish()
         return
     end
-    local free: number = self.FreeAt or now
+    local free = self.FreeAt or now
     self.FreeAt = free
     if now - free < math.max(0, (if self.Rest then REST else self.Gap) - Court.Ping) then
         return
@@ -23460,7 +23460,7 @@ Config.PEAKS = {
     Tube = -0.914,
     Rocket = -0.91,
     Vertical = -1.48,
-} :: { [string]: number }
+}
 
 Config.GUARD_BALL = "Ball Handler"
 Config.GUARD_NEAREST = "Nearest Player"
@@ -23484,7 +23484,7 @@ Config.COMBOS = {
     ["Big Drop Step"] = { "Hesitation", "HalfSpin", "StepBack" },
     ["Big Spin Out"] = { "Crossover", "Spin", "SnatchBack" },
     ["Big Face Up"] = { "Breakdown", "Hesitation", "DoubleCrossover" },
-} :: { [string]: { string } }
+}
 
 Config.MOVE_INPUTS = {
     Crossover = { R = "Z", L = "C" },
@@ -23500,7 +23500,7 @@ Config.MOVE_INPUTS = {
     DoubleBehindBack = { R = "XC", L = "XZ" },
     Combo = { R = "VV", L = "VV" },
     SwitchHand = { R = "H", L = "H" },
-} :: { [string]: { [string]: string } }
+}
 
 Config.MOVE_KEYS = {
     { "Crossover", "Crossover" },
@@ -23516,7 +23516,7 @@ Config.MOVE_KEYS = {
     { "Double Behind", "DoubleBehindBack" },
     { "Signature", "Combo" },
     { "Switch Hand", "SwitchHand" },
-} :: { { string } }
+}
 
 
 Config.DUNK_BOTH = "Both"
@@ -23548,7 +23548,7 @@ Config.PARENT = {
     EspTeam = "Esp", EspStamina = "Esp", EspBallOnly = "Esp",
     HideEveryone = "HideName", HideRemove = "HideName",
     MaxAcceleration = "MaxStats", MaxBallHandle = "MaxStats", MaxLateral = "MaxStats",
-} ::{ [string]: string }
+}
 
 Config.DEFAULTS = {
     AutoGreen = false,
@@ -23685,12 +23685,12 @@ Config.DEFAULTS = {
     MaxAcceleration = true,
     MaxBallHandle = true,
     MaxLateral = true,
-} ::{ [string]: any }
+}
 
 Config.AUTO_MOVES_ON = { Crossover = true, Hesitation = true }
 
-Config.PAD_MOVES = { { "Run Combo", "RunCombo" } } :: { { string } }
-Config.PAD_ON = { RunCombo = true, Spin = true, BehindBack = true, StepBack = true } :: { [string]: boolean }
+Config.PAD_MOVES = { { "Run Combo", "RunCombo" } }
+Config.PAD_ON = { RunCombo = true, Spin = true, BehindBack = true, StepBack = true }
 
 for _, entry in Config.MOVE_KEYS do
     table.insert(Config.PAD_MOVES, entry)
@@ -23716,15 +23716,15 @@ Config.CHOICES = {
     ContestStyle = Config.CONTEST_STYLES,
     ContestColorMode = Config.CONTEST_COLORS,
     ComboMoves = Config.COMBO_NAMES,
-} :: { [string]: { string } }
+}
 
 return Config
 end
 modules["contest"] = function(...)
 
-local import: (string) -> any = ...
-local Court: typeof(require("./court")) = import("court")
-local Env: typeof(require("./env")) = import("env")
+local import = ...
+local Court = import("court")
+local Env = import("env")
 
 local Contest = {}
 Contest.__index = Contest
@@ -23737,9 +23737,9 @@ local FADE = 6
 local FILL = 0.84
 local OUTLINE = 0.3
 local OPEN_BELOW = 0.35
-local COMMIT: { [string]: number } = { Blocking = 1.75, Jumping = 1.1, Stealing = 1.1, Pushing = 0.6, Diving = 1.4, Fouled = 1.2 }
-local REACH: { [string]: number } = { Stealing = 0.2 }
-local AIRBORNE: { [string]: boolean } = { Blocking = true, Jumping = true }
+local COMMIT = { Blocking = 1.75, Jumping = 1.1, Stealing = 1.1, Pushing = 0.6, Diving = 1.4, Fouled = 1.2 }
+local REACH = { Stealing = 0.2 }
+local AIRBORNE = { Blocking = true, Jumping = true }
 local RESIDUAL = 0.4
 local STUN_SPAN = 0.4
 local RECOVER = 0.25
@@ -23755,7 +23755,7 @@ local REACT_IDLE = 0.6
 local CLOSING = 3
 local BLOCK_AHEAD = 2
 
-local function arrives(character: any, offset: Vector3, ahead: Vector3, approach: number, budget: number): boolean
+local function arrives(character, offset, ahead, approach, budget)
     local walk = tonumber(character:GetAttribute("WalkSpeed")) or FALLBACK_SPEED
     local speed = math.max(walk, 8) + SPRINT
     local wait = if approach >= CLOSING then 0 else REACT_IDLE
@@ -23763,9 +23763,9 @@ local function arrives(character: any, offset: Vector3, ahead: Vector3, approach
     return wait + path / speed <= budget
 end
 
-local tracked: { [any]: { any } } = setmetatable({}, { __mode = "k" }) :: any
+local tracked = setmetatable({}, { __mode = "k" })
 
-local function track(character: any, now: number): { any }
+local function track(character, now)
     local action = character:GetAttribute("Action")
     local stunned = Court.stunned(character)
     local entry = tracked[character]
@@ -23785,7 +23785,7 @@ local function track(character: any, now: number): { any }
     return entry
 end
 
-local function busyFor(character: any, now: number): (number, number)
+local function busyFor(character, now)
     local entry = track(character, now)
     local action = entry[1]
     local residual = if type(action) == "string" and AIRBORNE[action] then 0 else RESIDUAL
@@ -23803,7 +23803,7 @@ local function busyFor(character: any, now: number): (number, number)
     return left, residual
 end
 
-local function selfBusy(character: any, now: number): number
+local function selfBusy(character, now)
     local entry = track(character, now)
     if entry[3] and entry[1] ~= "Pushing" then
         return math.max(STUN_SPAN - (now - entry[4]), 0)
@@ -23811,7 +23811,7 @@ local function selfBusy(character: any, now: number): number
     return 0
 end
 
-local function holder(): any?
+local function holder()
     local hui = Env.gethui
     if hui then
         local ok, folder = pcall(hui)
@@ -23823,30 +23823,30 @@ local function holder(): any?
     return if ok then core else nil
 end
 
-local function mix(from: Color3, to: Color3, share: number): Color3
+local function mix(from, to, share)
     return Color3.new(from.R + (to.R - from.R) * share, from.G + (to.G - from.G) * share, from.B + (to.B - from.B) * share)
 end
 
-function Contest.new(read: (string) -> any, autoGreen: any?): any
-    return setmetatable({ Read = read, AutoGreen = autoGreen, Light = nil :: any, Color = OPEN, Glow = 0, Value = 0, Gap = math.huge, Open = true }, Contest)
+function Contest.new(read, autoGreen)
+    return setmetatable({ Read = read, AutoGreen = autoGreen, Light = nil, Color = OPEN, Glow = 0, Value = 0, Gap = math.huge, Open = true }, Contest)
 end
 
-function Contest.measure(self: any, root: any, lead: number?): (number, number)
-    local range: number = self.Read("ContestRange") or 6
-    local here: Vector3 = root.Position
+function Contest.measure(self, root, lead)
+    local range = self.Read("ContestRange") or 6
+    local here = root.Position
     local mine = Court.Mine
-    local rim: any = if mine then Court.goal(mine) else nil
+    local rim = if mine then Court.goal(mine) else nil
     if not rim then
         local _, nearest = Court.rimDistance(here)
         rim = nearest
     end
-    local toRim: Vector3? = nil
+    local toRim = nil
     if rim then
         local flat = Court.flat(rim.Position - here)
         toRim = if flat.Magnitude > 0.5 then flat.Unit else nil
     end
     local myLook = Court.flat(root.CFrame.LookVector)
-    local ahead: Vector3? = toRim or (if myLook.Magnitude > 0.1 then myLook.Unit else nil)
+    local ahead = toRim or (if myLook.Magnitude > 0.1 then myLook.Unit else nil)
     local worst, gap = 0, math.huge
     local who, whoRoot = nil, nil
     local now = Court.Now
@@ -23909,7 +23909,7 @@ function Contest.measure(self: any, root: any, lead: number?): (number, number)
     return worst, gap
 end
 
-function Contest.estimate(self: any, root: any, lead: number?): number
+function Contest.estimate(self, root, lead)
     local value, gap = self:measure(root, lead)
     if not lead then
         self.Value, self.Gap = value, gap
@@ -23917,7 +23917,7 @@ function Contest.estimate(self: any, root: any, lead: number?): number
     return value
 end
 
-function Contest.clear(self: any)
+function Contest.clear(self)
     local light = self.Light
     if light then
         self.Light = nil
@@ -23925,14 +23925,14 @@ function Contest.clear(self: any)
     end
 end
 
-function Contest.shade(self: any): Color3
+function Contest.shade(self)
     if self.Open then
         return OPEN
     end
     return if self.Value < 0.65 then CLOSE else TIGHT
 end
 
-function Contest.step(self: any, now: number, dt: number)
+function Contest.step(self, now, dt)
     local read = self.Read
     local mine, root = Court.Mine, Court.Root
     local contestOn = read("OpenShot") == true
@@ -23956,7 +23956,7 @@ function Contest.step(self: any, now: number, dt: number)
     local ball = Court.HasBall
     local showing = contestOn and (read("OpenShotBall") ~= true or ball)
     self.Shown = showing
-    local goal: Color3? = nil
+    local goal = nil
     if showing and read("OpenShotGlow") == true then
         goal = self:shade()
     end
@@ -23974,7 +23974,7 @@ function Contest.step(self: any, now: number, dt: number)
     if (not light or light.Parent == nil or light.Adornee ~= mine) and now >= (self.RetryAt or 0) then
         self:clear()
         self.RetryAt = now + 2
-        local ok, made = pcall(function(): any
+        local ok, made = pcall(function()
             local item = Instance.new("Highlight")
             item.Name = "OpenShot"
             item.DepthMode = Enum.HighlightDepthMode.Occluded
@@ -23997,11 +23997,11 @@ function Contest.step(self: any, now: number, dt: number)
     end
 end
 
-local function percentOf(value: number): string
+local function percentOf(value)
     return math.floor(value * 100 + 0.5) .. "%"
 end
 
-local function wording(open: boolean, value: number): string
+local function wording(open, value)
     if open then
         return "OPEN"
     end
@@ -24011,14 +24011,14 @@ end
 local FOLLOW = 12
 local LIFT_RATE = 4
 
-local function lift(self: any, key: string, want: number, dt: number): number
-    local alpha: number = self[key] or 0
+local function lift(self, key, want, dt)
+    local alpha = self[key] or 0
     alpha += math.clamp(want - alpha, -LIFT_RATE * dt, LIFT_RATE * dt)
     self[key] = alpha
     return alpha
 end
 
-function Contest.draw(self: any, canvas: any, chip: any)
+function Contest.draw(self, canvas, chip)
     local read = self.Read
     local now = os.clock()
     local dt = math.clamp(now - (self.DrawAt or now), 0, 0.1)
@@ -24028,7 +24028,7 @@ function Contest.draw(self: any, canvas: any, chip: any)
     local range = tonumber(read("ContestViewRange")) or 120
     local opacity = math.clamp(tonumber(read("ContestOpacity")) or 0.85, 0.1, 1)
     local labelOn = self.Shown and root ~= nil and canvas ~= nil and chip ~= nil and read("OpenShotNumber") == true
-    local point: Vector2? = nil
+    local point = nil
     local want = 0
     if labelOn then
         local found, depth = canvas.project(root.Position + Vector3.new(0, height, 0))
@@ -24039,12 +24039,12 @@ function Contest.draw(self: any, canvas: any, chip: any)
     local alpha = lift(self, "LabelAlpha", want, dt)
     local follow = 1 - math.exp(-FOLLOW * dt)
     self.Eased = (self.Eased or self.Value) + (self.Value - (self.Eased or self.Value)) * follow
-    local custom: any = read("ContestLabelColor")
+    local custom = read("ContestLabelColor")
     local goal = if read("ContestColorMode") == "Custom" and typeof(custom) == "Color3" then custom else self:shade()
     self.Tone = if self.Tone then mix(self.Tone, goal, follow) else goal
     local scale = math.clamp(tonumber(read("ContestTextSize")) or 13, 8, 30) / 13
     local number = percentOf(self.Eased)
-    local tone: Color3 = self.Tone
+    local tone = self.Tone
     if alpha > 0.01 and point and chip then
         local who = self.Who
         local runs = { { Text = number, Color = "Text" } }
@@ -24062,7 +24062,7 @@ function Contest.draw(self: any, canvas: any, chip: any)
     end
     local theirs = self.WhoRoot
     local marking = labelOn and read("ContestFoeMark") == true and theirs ~= nil and not self.Open and theirs.Parent ~= nil
-    local markPoint: Vector2? = nil
+    local markPoint = nil
     local markWant = 0
     if marking then
         local found, depth = canvas.project(theirs.Position + Vector3.new(0, height, 0))
@@ -24084,7 +24084,7 @@ function Contest.draw(self: any, canvas: any, chip: any)
     end
 end
 
-function Contest.shutdown(self: any)
+function Contest.shutdown(self)
     self.Shown = false
     self.Glow = 0
     self:clear()
@@ -24094,17 +24094,17 @@ return Contest
 end
 modules["court"] = function(...)
 
-local import: (string) -> any = ...
-local Env: typeof(require("./env")) = import("env")
+local import = ...
+local Env = import("env")
 
 local Court = {}
 
-type Map = { [string]: any }
 
-local players: any = game:GetService("Players")
-local replicatedStorage: any = game:GetService("ReplicatedStorage")
-local userInput: any = game:GetService("UserInputService")
-local stats: any = game:GetService("Stats")
+
+local players = game:GetService("Players")
+local replicatedStorage = game:GetService("ReplicatedStorage")
+local userInput = game:GetService("UserInputService")
+local stats = game:GetService("Stats")
 
 local MOVE_KEYS = { Enum.KeyCode.W, Enum.KeyCode.A, Enum.KeyCode.S, Enum.KeyCode.D, Enum.KeyCode.Up, Enum.KeyCode.Down, Enum.KeyCode.Left, Enum.KeyCode.Right }
 local FAR_RIM = 30
@@ -24112,15 +24112,15 @@ local HOOK = "__PBShootHook"
 local BALL_REACH = 6
 
 Court.Now = 0
-Court.Mine = nil :: any
-Court.Root = nil :: any
-Court.Action = nil :: any
+Court.Mine = nil
+Court.Root = nil
+Court.Action = nil
 Court.HasBall = false
 Court.Count = 0
-Court.Chars = {} :: { any }
-Court.Roots = {} :: { any }
-Court.Foe = {} :: { boolean }
-Court.Carry = {} :: { boolean }
+Court.Chars = {}
+Court.Roots = {}
+Court.Foe = {}
+Court.Carry = {}
 Court.TeamBall = false
 Court.FoeBall = false
 Court.Ping = 0.08
@@ -24139,19 +24139,19 @@ Court.FreeAt = -math.huge
 Court.Foul = false
 Court.Stopped = false
 Court.StoppedAt = -math.huge
-Court.Ball = {} :: { boolean }
+Court.Ball = {}
 Court.FoeHeld = false
-Court.Motion = {} :: { Vector3 }
+Court.Motion = {}
 
-local function flat(vector: Vector3): Vector3
+local function flat(vector)
     return Vector3.new(vector.X, 0, vector.Z)
 end
 
 Court.flat = flat
 
-local records: { [any]: Map } = setmetatable({}, { __mode = "k" }) :: any
+local records = setmetatable({}, { __mode = "k" })
 
-local function record(character: any): Map
+local function record(character)
     local entry = records[character]
     if not entry then
         entry = {}
@@ -24160,13 +24160,13 @@ local function record(character: any): Map
     return entry
 end
 
-local function track(character: any, root: any, now: number): Vector3
+local function track(character, root, now)
     local entry = record(character)
     local real = if root.Anchored then Vector3.zero else root.AssemblyLinearVelocity
     local position = root.Position
-    local last: Vector3? = entry.Seen
-    local at: number = entry.SeenAt or now
-    local smooth: Vector3 = entry.Motion or Vector3.zero
+    local last = entry.Seen
+    local at = entry.SeenAt or now
+    local smooth = entry.Motion or Vector3.zero
     local dt = now - at
     if last and dt < 0.2 and (position - last).Magnitude < 0.01 then
         return if real.Magnitude > 0.5 then real else smooth
@@ -24186,11 +24186,11 @@ local function track(character: any, root: any, now: number): Vector3
     return if real.Magnitude > 0.5 then real else smooth
 end
 
-function Court.velocity(part: any): Vector3
+function Court.velocity(part)
     return track(part, part, Court.Now)
 end
 
-function Court.root(character: any): any?
+function Court.root(character)
     local entry = record(character)
     local root = entry.Root
     if root and root.Parent == character then
@@ -24205,7 +24205,7 @@ function Court.root(character: any): any?
     return nil
 end
 
-function Court.humanoid(character: any): any?
+function Court.humanoid(character)
     local entry = record(character)
     local humanoid = entry.Humanoid
     if humanoid and humanoid.Parent == character then
@@ -24216,7 +24216,7 @@ function Court.humanoid(character: any): any?
     return humanoid
 end
 
-function Court.holds(character: any, action: any?): boolean
+function Court.holds(character, action)
     local entry = record(character)
     local inner = entry.Inner
     if not inner or not inner:IsDescendantOf(character) then
@@ -24245,7 +24245,7 @@ function Court.holds(character: any, action: any?): boolean
     return action == "Dribbling"
 end
 
-local function ballOf(value: any): any?
+local function ballOf(value)
     if not value or not value:IsA("ObjectValue") then
         return nil
     end
@@ -24256,7 +24256,7 @@ local function ballOf(value: any): any?
     return if ball and ball:IsA("BasePart") and ball:IsDescendantOf(workspace) then ball else nil
 end
 
-function Court.carries(character: any, root: any): boolean
+function Court.carries(character, root)
     if not Court.holds(character) then
         return false
     end
@@ -24272,27 +24272,27 @@ function Court.carries(character: any, root: any): boolean
     return false
 end
 
-function Court.stunned(character: any): boolean
+function Court.stunned(character)
     if character:GetAttribute("Action") == "Stunned" then
         return true
     end
     return character:GetAttribute("Stunned") == true and character:GetAttribute("CanMove") == false
 end
 
-function Court.free(character: any): boolean
+function Court.free(character)
     if Court.stunned(character) then
         return false
     end
     return character:GetAttribute("CanMove") ~= false or character:GetAttribute("Action") == "Dribbling"
 end
 
-local OWN_MOVES: { [string]: boolean } = {
+local OWN_MOVES = {
     Dribbling = true, Shooting = true, Gathering = true, Dunking = true, ContactLayup = true, Layup = true, Passing = true,
     Stealing = true, Blocking = true, Jumping = true, Rebounding = true, CatchingPass = true, PassTransition = true,
     CatchingLob = true, AwaitingPass = true, Diving = true, Pushing = true, MovingShot = true,
 }
 
-function Court.forced(character: any): boolean
+function Court.forced(character)
     if not character then
         return false
     end
@@ -24306,10 +24306,10 @@ function Court.forced(character: any): boolean
     return false
 end
 
-local WALKS: { [string]: boolean } = { Moving = true, Fouled = true, Inbounding = true }
-local LIVE_ACTIONS: { [string]: boolean } = { Dribbling = true, BlowingBy = true, Stealing = true, Blocking = true, Passing = true, CatchingPass = true }
+local WALKS = { Moving = true, Fouled = true, Inbounding = true }
+local LIVE_ACTIONS = { Dribbling = true, BlowingBy = true, Stealing = true, Blocking = true, Passing = true, CatchingPass = true }
 
-function Court.walking(character: any): boolean
+function Court.walking(character)
     if not character then
         return false
     end
@@ -24320,7 +24320,7 @@ end
 local GRACE = 0.5
 Court.GRACE = GRACE
 
-function Court.held(character: any): boolean
+function Court.held(character)
     if not character then
         return false
     end
@@ -24330,22 +24330,22 @@ function Court.held(character: any): boolean
     return os.clock() - (Court.FreeAt or -math.huge) < GRACE
 end
 
-function Court.handsOff(character: any): boolean
+function Court.handsOff(character)
     if not character then
         return false
     end
     return Court.forced(character) or Court.held(character)
 end
 
-local function gymBot(character: any): boolean
+local function gymBot(character)
     return character:GetAttribute("GymAI") == true or character:GetAttribute("AITier") ~= nil or character:GetAttribute("PresetPlayer") ~= nil
 end
 
-function Court.bot(character: any): boolean
+function Court.bot(character)
     return string.sub(character.Name, 1, 2) == "AI" or gymBot(character)
 end
 
-function Court.player(character: any): any?
+function Court.player(character)
     if Court.bot(character) then
         return nil
     end
@@ -24353,7 +24353,7 @@ function Court.player(character: any): any?
     return if ok and found and found:IsA("Player") then found else nil
 end
 
-function Court.identity(character: any): { [string]: any }
+function Court.identity(character)
     local bot = Court.bot(character)
     local preset = character:GetAttribute("PresetPlayer")
     local owner = if bot then nil else Court.player(character)
@@ -24371,9 +24371,9 @@ function Court.identity(character: any): { [string]: any }
     }
 end
 
-local me: { [string]: any } = { InGame = false }
+local me = { InGame = false }
 
-local function readMe(mine: any)
+local function readMe(mine)
     me.Court = mine:GetAttribute("CourtNumber")
     me.InGame = mine:GetAttribute("InGame") == true
     me.OnCourt = mine:GetAttribute("OnCourt")
@@ -24381,7 +24381,7 @@ local function readMe(mine: any)
     me.Team = mine:GetAttribute("Team")
 end
 
-local function opponent(mine: any, character: any): boolean?
+local function opponent(mine, character)
     if character == mine then
         return nil
     end
@@ -24390,7 +24390,7 @@ local function opponent(mine: any, character: any): boolean?
         return nil
     end
     local side = character:GetAttribute("TeamIndex")
-    local gym: boolean? = nil
+    local gym = nil
     if side == nil then
         gym = gymBot(character)
         if not gym or character:FindFirstChildOfClass("Humanoid") == nil then
@@ -24433,9 +24433,9 @@ local function opponent(mine: any, character: any): boolean?
     return ai and theirs ~= nil and theirs ~= own
 end
 
-local roster: { any } = {}
-local rosterFolder: any = nil
-local rosterLinks: { any } = {}
+local roster = {}
+local rosterFolder = nil
+local rosterLinks = {}
 local nextSync = 0
 local ROSTER_SYNC = 0.5
 
@@ -24448,7 +24448,7 @@ local function unbindRoster()
     rosterFolder = nil
 end
 
-local function bindRoster(folder: any)
+local function bindRoster(folder)
     unbindRoster()
     if not folder then
         return
@@ -24457,12 +24457,12 @@ local function bindRoster(folder: any)
     for _, child in folder:GetChildren() do
         table.insert(roster, child)
     end
-    rosterLinks[1] = folder.ChildAdded:Connect(function(child: any)
+    rosterLinks[1] = folder.ChildAdded:Connect(function(child)
         if not table.find(roster, child) then
             table.insert(roster, child)
         end
     end)
-    rosterLinks[2] = folder.ChildRemoved:Connect(function(child: any)
+    rosterLinks[2] = folder.ChildRemoved:Connect(function(child)
         local index = table.find(roster, child)
         if index then
             local last = #roster
@@ -24472,7 +24472,7 @@ local function bindRoster(folder: any)
     end)
 end
 
-local function characters(now: number): any?
+local function characters(now)
     local folder = rosterFolder
     if not folder or folder.Parent ~= workspace then
         folder = workspace:FindFirstChild("Characters")
@@ -24490,7 +24490,7 @@ local function characters(now: number): any?
     return folder
 end
 
-function Court.mine(): any?
+function Court.mine()
     local folder = rosterFolder
     if not folder or folder.Parent ~= workspace then
         folder = workspace:FindFirstChild("Characters")
@@ -24502,19 +24502,19 @@ function Court.mine(): any?
     return folder:FindFirstChild(player.Name)
 end
 
-local pingItem: any = nil
+local pingItem = nil
 local nextPing = 0
 local pingSeeded = false
 local PING_SMOOTH = 0.2
 
-local pingWindow: { number } = {}
+local pingWindow = {}
 local PING_WINDOW = 6
 
-local steadyWindow: { number } = {}
+local steadyWindow = {}
 local STEADY_WINDOW = 9
 local steadySeeded = false
 
-local function sampleSteady(value: number)
+local function sampleSteady(value)
     local count = #steadyWindow
     if count > 0 and steadyWindow[count] == value then
         return
@@ -24537,7 +24537,7 @@ local function sampleSteady(value: number)
     Court.PingSteady += gap * gain
 end
 
-local function samplePing(value: number)
+local function samplePing(value)
     local clamped = math.min(value, 0.6)
     sampleSteady(clamped)
     table.insert(pingWindow, clamped)
@@ -24560,7 +24560,7 @@ local function samplePing(value: number)
     end
 end
 
-local function dataPing(): number
+local function dataPing()
     local item = pingItem
     if not item then
         item = stats.Network.ServerStatsItem["Data Ping"]
@@ -24569,28 +24569,28 @@ local function dataPing(): number
     return item:GetValue()
 end
 
-local function networkPing(): number
+local function networkPing()
     return players.LocalPlayer:GetNetworkPing()
 end
 
 local JOIN_PING = 30
 local JOIN_SLACK = 0.035
 local JOIN_OVER = 0.015
-local joinUntil: number? = nil
+local joinUntil = nil
 local pingSettled = false
 
-local function updatePing(now: number)
+local function updatePing(now)
     if now < nextPing then
         return
     end
     nextPing = now + 0.25
     local ok, value = pcall(dataPing)
-    local data: number? = if ok and type(value) == "number" and value == value and value > 0 then value / 1000 else nil
+    local data = if ok and type(value) == "number" and value == value and value > 0 then value / 1000 else nil
     if not data then
         pingItem = nil
     end
     local got, seconds = pcall(networkPing)
-    local net: number? = if got and type(seconds) == "number" and seconds == seconds and seconds > 0 then seconds else nil
+    local net = if got and type(seconds) == "number" and seconds == seconds and seconds > 0 then seconds else nil
     if not pingSettled then
         local limit = joinUntil or now + JOIN_PING
         joinUntil = limit
@@ -24610,10 +24610,10 @@ local function updatePing(now: number)
     end
 end
 
-local serviceFolder: any = nil
-local inputs: { [string]: any } = {}
+local serviceFolder = nil
+local inputs = {}
 
-local function service(name: string): any?
+local function service(name)
     local aero = replicatedStorage:FindFirstChild("Aero")
     local remotes = if aero then aero:FindFirstChild("AeroRemoteServices") else nil
     return if remotes then remotes:FindFirstChild(name) else nil
@@ -24621,7 +24621,7 @@ end
 
 Court.service = service
 
-function Court.input(name: string): any?
+function Court.input(name)
     local remote = inputs[name]
     if remote and remote.Parent ~= nil then
         return remote
@@ -24636,15 +24636,15 @@ function Court.input(name: string): any?
     return remote
 end
 
-local function shotRelease(remote: any, first: any): boolean
+local function shotRelease(remote, first)
     return remote.Name == "Shoot" and type(first) == "table" and rawget(first, "Shoot") == false
 end
 
-local function stanceRelease(remote: any, first: any): boolean
+local function stanceRelease(remote, first)
     return remote.Name == "HoldG" and type(first) == "table" and rawget(first, "HoldingG") == false
 end
 
-local function shotPress(remote: any, first: any): boolean
+local function shotPress(remote, first)
     if remote.Name ~= "Shoot" or type(first) ~= "table" or rawget(first, "Shoot") ~= true then
         return false
     end
@@ -24657,7 +24657,7 @@ end
 
 Court.Closing = false
 
-function Court.send(remote: any, ...: any): boolean
+function Court.send(remote, ...)
     if Court.HandsOff and not Court.Closing and not shotRelease(remote, (...)) and not shotPress(remote, (...)) and not stanceRelease(remote, (...)) then
         return false
     end
@@ -24667,7 +24667,7 @@ function Court.send(remote: any, ...: any): boolean
     return ok
 end
 
-function Court.copied(name: string): any?
+function Court.copied(name)
     local hook = Env.get(HOOK)
     if type(hook) ~= "table" then
         return nil
@@ -24679,11 +24679,11 @@ function Court.copied(name: string): any?
     return if type(press) == "table" then press[name] else nil
 end
 
-local learnedForm: { [string]: number } = {}
-local tryForm: { [string]: number } = {}
-local trials: { [string]: Map } = {}
+local learnedForm = {}
+local tryForm = {}
+local trials = {}
 
-function Court.fire(name: string, forms: { (any) -> ...any }, check: ((any) -> boolean)?, adapt: ((any, any) -> any)?, context: any): boolean
+function Court.fire(name, forms, check, adapt, context)
     if Court.HandsOff and not Court.Closing then
         return false
     end
@@ -24717,7 +24717,7 @@ function Court.fire(name: string, forms: { (any) -> ...any }, check: ((any) -> b
     return sent
 end
 
-local function settleTrials(now: number)
+local function settleTrials(now)
     for name, trial in trials do
         if trial.Live then
             local ok, worked = pcall(trial.Check, trial.Context)
@@ -24734,50 +24734,50 @@ local function settleTrials(now: number)
     end
 end
 
-local virtualInput: any = nil
+local virtualInput = nil
 local virtualTried = false
 local keyChannel = 0
 local keyDead = false
 
-local KEYS: { [string]: { any } } = {
+local KEYS = {
     W = { Enum.KeyCode.W, 0x57 },
     A = { Enum.KeyCode.A, 0x41 },
     S = { Enum.KeyCode.S, 0x53 },
     D = { Enum.KeyCode.D, 0x44 },
 }
-local pressed: { [string]: boolean } = {}
-local releasedAt: { [string]: number } = {}
+local pressed = {}
+local releasedAt = {}
 local faking = 0
 local keySentAt = -math.huge
-local OWN_KEYS: { [any]: boolean } = { [Enum.KeyCode.W] = true, [Enum.KeyCode.A] = true, [Enum.KeyCode.S] = true, [Enum.KeyCode.D] = true }
+local OWN_KEYS = { [Enum.KeyCode.W] = true, [Enum.KeyCode.A] = true, [Enum.KeyCode.S] = true, [Enum.KeyCode.D] = true }
 
 local PAD_DEAD = 0.3
 local PAD_ENGAGE = 0.5
 local ECHO_WAIT = 0.5
-local padTypes: { [any]: boolean } = {}
+local padTypes = {}
 for index = 1, 8 do
-    local ok, kind = pcall(function(): any
-        return (Enum.UserInputType :: any)["Gamepad" .. index]
+    local ok, kind = pcall(function()
+        return (Enum.UserInputType)["Gamepad" .. index]
     end)
     if ok and kind then
         padTypes[kind] = true
     end
 end
 Court.Pad = false
-Court.MenuPad = nil :: (() -> boolean)?
-local padDevice: any = nil
+Court.MenuPad = nil
+local padDevice = nil
 local userStick = Vector2.zero
-local sentStick: Vector2? = nil
+local sentStick = nil
 local heldStick = Vector2.zero
 local lastOurs = false
 local echoed = false
-local echoUntil: number? = nil
+local echoUntil = nil
 local stickDead = false
 local drifted = false
-local repeatAt: number? = nil
+local repeatAt = nil
 local REPEAT_GAP = 0.05
 
-local function virtualKey(down: boolean, code: any)
+local function virtualKey(down, code)
     faking += 1
     local ok, problem = pcall(virtualInput.SendKeyEvent, virtualInput, down, code, false, game)
     faking -= 1
@@ -24786,7 +24786,7 @@ local function virtualKey(down: boolean, code: any)
     end
 end
 
-local function channel(): number
+local function channel()
     if keyChannel ~= 0 then
         return keyChannel
     end
@@ -24805,7 +24805,7 @@ local function channel(): number
     return keyChannel
 end
 
-local function send(name: string, down: boolean): boolean
+local function send(name, down)
     local entry = KEYS[name]
     local way = channel()
     keySentAt = os.clock()
@@ -24827,13 +24827,13 @@ local function send(name: string, down: boolean): boolean
     return false
 end
 
-local holders: { [string]: { [string]: boolean } } = {}
+local holders = {}
 
-local function padChannel(): boolean
+local function padChannel()
     return Court.Pad and not stickDead and padDevice == Enum.UserInputType.Gamepad1 and channel() == 1
 end
 
-local function menuPad(): boolean
+local function menuPad()
     local check = Court.MenuPad
     if type(check) ~= "function" then
         return false
@@ -24842,13 +24842,13 @@ local function menuPad(): boolean
     return ok and live == true
 end
 
-local function axis(vector: Vector2)
+local function axis(vector)
     virtualInput:HandleGamepadAxisInput(0, Enum.KeyCode.Thumbstick1, vector.X, vector.Y, 0)
 end
 
-local sentLog: { { any } } = {}
+local sentLog = {}
 
-local function sendStick(vector: Vector2): boolean
+local function sendStick(vector)
     sentStick = vector
     lastOurs = true
     drifted = false
@@ -24859,7 +24859,7 @@ local function sendStick(vector: Vector2): boolean
     return (pcall(axis, vector))
 end
 
-local function ours(stick: Vector2): boolean
+local function ours(stick)
     local now = os.clock()
     for index = #sentLog, 1, -1 do
         local entry = sentLog[index]
@@ -24873,7 +24873,7 @@ local function ours(stick: Vector2): boolean
     return false
 end
 
-local function stickOf(wanted: { [string]: boolean }): Vector2
+local function stickOf(wanted)
     local x = (if wanted.D then 1 else 0) - (if wanted.A then 1 else 0)
     local y = (if wanted.W then 1 else 0) - (if wanted.S then 1 else 0)
     local vector = Vector2.new(x, y)
@@ -24881,7 +24881,7 @@ local function stickOf(wanted: { [string]: boolean }): Vector2
 end
 
 local function applyKeys()
-    local wanted: { [string]: boolean } = {}
+    local wanted = {}
     for _, set in holders do
         for name, down in set do
             if down then
@@ -24946,12 +24946,12 @@ local function applyKey()
     applyKeys()
 end
 
-function Court.hold(owner: string, down: boolean)
+function Court.hold(owner, down)
     if not down and not holders[owner] then
         return
     end
     if down then
-        local forward: { [string]: boolean } = { W = true }
+        local forward = { W = true }
         holders[owner] = forward
     else
         holders[owner] = nil
@@ -24959,7 +24959,7 @@ function Court.hold(owner: string, down: boolean)
     applyKeys()
 end
 
-function Court.canDrive(): boolean
+function Court.canDrive()
     return not keyDead and channel() ~= 0 and (userInput.KeyboardEnabled ~= false or padChannel())
 end
 
@@ -24968,7 +24968,7 @@ function Court.keysIgnored()
     applyKeys()
 end
 
-function Court.holdKeys(owner: string, set: { [string]: boolean }?)
+function Court.holdKeys(owner, set)
     if not set and not holders[owner] then
         return
     end
@@ -24980,16 +24980,16 @@ function Court.holdKeys(owner: string, set: { [string]: boolean }?)
     applyKeys()
 end
 
-local KEYBOARD_INPUTS: { [string]: boolean } = {
+local KEYBOARD_INPUTS = {
     Keyboard = true, MouseMovement = true, MouseButton1 = true, MouseButton2 = true, MouseButton3 = true, MouseWheel = true,
 }
 
-function Court.typing(): boolean
+function Court.typing()
     local ok, kind = pcall(userInput.GetLastInputType, userInput)
     return ok and kind ~= nil and KEYBOARD_INPUTS[kind.Name] == true
 end
 
-function Court.steering(mine: any): boolean
+function Court.steering(mine)
     if Court.UserMoving then
         return true
     end
@@ -25005,7 +25005,7 @@ function Court.steering(mine: any): boolean
     return Court.userKeys()
 end
 
-function Court.userKeys(): boolean
+function Court.userKeys()
     if userInput:GetFocusedTextBox() then
         return false
     end
@@ -25019,7 +25019,7 @@ function Court.userKeys(): boolean
     return Court.Pad and userStick.Magnitude > PAD_DEAD
 end
 
-local function padTick(now: number)
+local function padTick(now)
     if echoUntil and not echoed and now >= echoUntil then
         echoUntil = nil
         stickDead = true
@@ -25036,7 +25036,7 @@ local function padTick(now: number)
     end
 end
 
-local function padInput(object: any, began: boolean)
+local function padInput(object, began)
     local kind = object.UserInputType
     if padTypes[kind] then
         local code = object.KeyCode
@@ -25087,10 +25087,10 @@ local function padInput(object: any, began: boolean)
         Court.Pad = false
     end
 end
-local proxyPart: any = nil
-local proxyMover: any = nil
+local proxyPart = nil
+local proxyMover = nil
 
-function Court.proxy(): (any?, any?)
+function Court.proxy()
     local part = proxyPart
     if not part or part.Parent ~= workspace then
         part = workspace:FindFirstChild("ProxyCharacter")
@@ -25109,7 +25109,7 @@ function Court.proxy(): (any?, any?)
     return part, mover
 end
 
-function Court.heading(): Vector3?
+function Court.heading()
     if userInput:GetFocusedTextBox() then
         return nil
     end
@@ -25159,7 +25159,7 @@ function Court.heading(): Vector3?
     return (forward * z + right * x).Unit
 end
 
-function Court.sprintHeld(): boolean
+function Court.sprintHeld()
     local hook = Env.get(HOOK)
     local calls = if type(hook) == "table" then hook.Calls else nil
     local last = if type(calls) == "table" then calls.Sprint else nil
@@ -25172,18 +25172,18 @@ end
 local DRIVE_RANGE = 45
 local DRIVE_CONE = 0.7
 
-local rimCache: { any } = {}
-local fronts: { [any]: any } = {}
-local hoopsFolder: any = nil
+local rimCache = {}
+local fronts = {}
+local hoopsFolder = nil
 local nextRimScan = 0
 local rimWait = 0.5
-local scopedRims: { any } = {}
-local scopeKey: number? = nil
-local scopeFirst: any = nil
-local myCourt: any = nil
-local courtsFolder: any = nil
+local scopedRims = {}
+local scopeKey = nil
+local scopeFirst = nil
+local myCourt = nil
+local courtsFolder = nil
 local nextCourtScan = 0
-local courtBoxes: { [any]: any } = {}
+local courtBoxes = {}
 
 local function clearRims()
     table.clear(rimCache)
@@ -25193,7 +25193,7 @@ local function clearRims()
     hoopsFolder = nil
 end
 
-local function courtModels(): any?
+local function courtModels()
     local folder = courtsFolder
     if folder and folder.Parent then
         return folder
@@ -25210,7 +25210,7 @@ local function courtModels(): any?
     return folder
 end
 
-local boundSets: { any } = {}
+local boundSets = {}
 local nextBoundScan = 0
 
 local function scanBounds()
@@ -25223,9 +25223,9 @@ local function scanBounds()
         if holder.Name ~= "OutOfBounds" then
             continue
         end
-        local parts: { any } = {}
-        local low: Vector3? = nil
-        local high: Vector3? = nil
+        local parts = {}
+        local low = nil
+        local high = nil
         for _, part in holder:GetChildren() do
             if not part:IsA("BasePart") then
                 continue
@@ -25243,16 +25243,16 @@ local function scanBounds()
     end
 end
 
-local function boundsAt(position: Vector3): { any }
+local function boundsAt(position)
     local now = os.clock()
     if now >= nextBoundScan then
         nextBoundScan = now + 5
         scanBounds()
     end
-    local parts: { any } = {}
+    local parts = {}
     local best = math.huge
     for _, set in boundSets do
-        local offset: Vector3 = set.Center - position
+        local offset = set.Center - position
         local distance = offset.X * offset.X + offset.Z * offset.Z
         if distance < best then
             best = distance
@@ -25262,7 +25262,7 @@ local function boundsAt(position: Vector3): { any }
     return parts
 end
 
-function Court.leavesCourt(from: Vector3, to: Vector3, margin: number): boolean
+function Court.leavesCourt(from, to, margin)
     for _, part in boundsAt(from) do
         local half = part.Size / 2
         for _, point in { (from + to) / 2, to } do
@@ -25275,27 +25275,27 @@ function Court.leavesCourt(from: Vector3, to: Vector3, margin: number): boolean
     return false
 end
 
-local BACK_SIDE: { [string]: number } = { StepBack = 0, SnatchBack = 3 }
+local BACK_SIDE = { StepBack = 0, SnatchBack = 3 }
 local BACK_REACH = 6
 local EDGE_MARGIN = 1.2
 
-function Court.backsOut(root: any, move: string, hand: string): boolean
+function Court.backsOut(root, move, hand)
     local side = BACK_SIDE[move]
     if not side then
         return false
     end
-    local look: Vector3 = Court.flat(root.CFrame.LookVector)
+    local look = Court.flat(root.CFrame.LookVector)
     if look.Magnitude < 0.01 then
         return false
     end
     look = look.Unit
     local right = Vector3.new(-look.Z, 0, look.X)
-    local from: Vector3 = root.Position
+    local from = root.Position
     local to = from - look * BACK_REACH + right * (if hand == "R" then -side else side)
     return Court.leavesCourt(from, to, EDGE_MARGIN)
 end
 
-local function boxOf(court: any): any?
+local function boxOf(court)
     local box = courtBoxes[court]
     if box == nil then
         local ok, frame, size = pcall(court.GetBoundingBox, court)
@@ -25305,13 +25305,13 @@ local function boxOf(court: any): any?
     return box or nil
 end
 
-local function inside(box: any, position: Vector3, margin: number): boolean
+local function inside(box, position, margin)
     local offset = box[1]:PointToObjectSpace(position)
     local half = box[2] / 2
     return math.abs(offset.X) <= half.X + margin and math.abs(offset.Z) <= half.Z + margin
 end
 
-local function scope(mine: any)
+local function scope(mine)
     local number = if mine then mine:GetAttribute("CourtNumber") else nil
     local key = if type(number) == "number" and number > 0 then number * 1000 + #rimCache else nil
     if key == scopeKey and scopeFirst == rimCache[1] then
@@ -25339,7 +25339,7 @@ local function scope(mine: any)
     if type(hoops) ~= "string" or not hoopsFolder then
         return
     end
-    local names: { [string]: boolean } = {}
+    local names = {}
     for name in string.gmatch(hoops, "[^,;%s]+") do
         names[name] = true
     end
@@ -25355,7 +25355,7 @@ local function scope(mine: any)
     end
 end
 
-local function foreign(position: Vector3): boolean
+local function foreign(position)
     local folder = courtsFolder
     if not myCourt or not folder or not folder.Parent then
         return false
@@ -25375,7 +25375,7 @@ local function foreign(position: Vector3): boolean
     return false
 end
 
-function Court.rims(): { any }
+function Court.rims()
     if scopedRims[1] then
         return scopedRims
     end
@@ -25400,9 +25400,9 @@ function Court.rims(): { any }
     return rimCache
 end
 
-function Court.rimDistance(position: Vector3): (number?, any?)
-    local best: number? = nil
-    local bestRim: any? = nil
+function Court.rimDistance(position)
+    local best = nil
+    local bestRim = nil
     for _, rim in Court.rims() do
         local offset = rim.Position - position
         local distance = math.sqrt(offset.X * offset.X + offset.Z * offset.Z)
@@ -25414,7 +25414,7 @@ function Court.rimDistance(position: Vector3): (number?, any?)
     return best, bestRim
 end
 
-function Court.driving(position: Vector3): boolean
+function Court.driving(position)
     local heading = Court.heading()
     if not heading then
         return false
@@ -25433,10 +25433,10 @@ function Court.driving(position: Vector3): boolean
     return false
 end
 
-function Court.facingRim(root: any, facing: number, range: number): (any?, number)
+function Court.facingRim(root, facing, range)
     local look = flat(root.CFrame.LookVector)
     local origin = root.Position
-    local best: any? = nil
+    local best = nil
     local bestDistance = math.huge
     for _, rim in Court.rims() do
         local toRim = flat(rim.Position - origin)
@@ -25450,7 +25450,7 @@ function Court.facingRim(root: any, facing: number, range: number): (any?, numbe
     return best, bestDistance
 end
 
-local function boardFront(rim: any): (Vector3?, Vector3?)
+local function boardFront(rim)
     local hoops = hoopsFolder
     if not hoops then
         return nil, nil
@@ -25463,7 +25463,7 @@ local function boardFront(rim: any): (Vector3?, Vector3?)
         return nil, nil
     end
     local origin = rim.Position
-    local board: any = nil
+    local board = nil
     local sum = Vector3.zero
     local weight = 0
     for _, descendant in model:GetDescendants() do
@@ -25484,14 +25484,14 @@ local function boardFront(rim: any): (Vector3?, Vector3?)
             end
         end
     end
-    local named: Vector3? = nil
+    local named = nil
     if board then
         local away = flat(origin - board.Position)
         if away.Magnitude > 0.3 then
             named = away.Unit
         end
     end
-    local massed: Vector3? = nil
+    local massed = nil
     if weight > 0 then
         local away = sum / -weight
         if away.Magnitude > 0.3 then
@@ -25501,10 +25501,10 @@ local function boardFront(rim: any): (Vector3?, Vector3?)
     return named, massed
 end
 
-local function oppositeFront(rim: any): (Vector3?, boolean)
+local function oppositeFront(rim)
     local origin = rim.Position
-    local first: any = nil
-    local best: any = nil
+    local first = nil
+    local best = nil
     local bestDistance = math.huge
     local single = true
     for _, other in rimCache do
@@ -25529,12 +25529,12 @@ local function oppositeFront(rim: any): (Vector3?, boolean)
     return flat(best.Position - origin).Unit, single
 end
 
-function Court.front(rim: any): Vector3?
+function Court.front(rim)
     local known = fronts[rim]
     if known ~= nil then
         return if known then known else nil
     end
-    local found: Vector3? = nil
+    local found = nil
     local ok, named, massed = pcall(boardFront, rim)
     local across, single = oppositeFront(rim)
     if ok and named then
@@ -25550,7 +25550,7 @@ function Court.front(rim: any): Vector3?
     return found
 end
 
-function Court.frontOf(rim: any, position: Vector3): (number?, number)
+function Court.frontOf(rim, position)
     local front = Court.front(rim)
     if not front then
         return nil, 0
@@ -25560,7 +25560,7 @@ function Court.frontOf(rim: any, position: Vector3): (number?, number)
     return ahead, (offset - front * ahead).Magnitude
 end
 
-function Court.goal(character: any): any?
+function Court.goal(character)
     local entry = record(character)
     local value = entry.Goal
     if not value or not value:IsDescendantOf(character) then
@@ -25572,7 +25572,7 @@ function Court.goal(character: any): any?
         return nil
     end
     local target = value.Value
-    local position: Vector3? = nil
+    local position = nil
     if target and target:IsA("BasePart") then
         position = target.Position
     elseif target and target:IsA("Model") then
@@ -25585,7 +25585,7 @@ function Court.goal(character: any): any?
     return if distance and distance < 20 then rim else nil
 end
 
-function Court.nearestFoe(position: Vector3): number
+function Court.nearestFoe(position)
     local best = math.huge
     local roots = Court.Roots
     local foe = Court.Foe
@@ -25600,11 +25600,11 @@ function Court.nearestFoe(position: Vector3): number
     return best
 end
 
-local ballFolder: any = nil
-local ballPart: any = nil
+local ballFolder = nil
+local ballPart = nil
 local nextBall = 0
 
-function Court.ball(): any?
+function Court.ball()
     local now = Court.Now
     local ball = ballPart
     if ball and now < nextBall and ballFolder and ball:IsDescendantOf(ballFolder) then
@@ -25623,7 +25623,7 @@ function Court.ball(): any?
     local origin = if Court.Root then Court.Root.Position else nil
     local bestDistance = math.huge
     for _, child in folder:GetChildren() do
-        local part: any = nil
+        local part = nil
         if child:IsA("BasePart") then
             part = child
         elseif child:IsA("Model") then
@@ -25640,7 +25640,7 @@ function Court.ball(): any?
     return ballPart
 end
 
-function Court.ballNear(position: Vector3, reach: number): boolean?
+function Court.ballNear(position, reach)
     Court.ball()
     local folder = ballFolder
     if not folder then
@@ -25648,7 +25648,7 @@ function Court.ballNear(position: Vector3, reach: number): boolean?
     end
     local any = false
     for _, child in folder:GetChildren() do
-        local part: any = nil
+        local part = nil
         if child:IsA("BasePart") then
             part = child
         elseif child:IsA("Model") then
@@ -25664,9 +25664,9 @@ function Court.ballNear(position: Vector3, reach: number): boolean?
     return if any then false else nil
 end
 
-local lastBall: Vector3? = nil
+local lastBall = nil
 
-local function trackDead(inbound: boolean)
+local function trackDead(inbound)
     if inbound then
         Court.Dead = true
     elseif Court.TeamBall or Court.FoeBall then
@@ -25679,14 +25679,14 @@ local function trackDead(inbound: boolean)
         lastBall = nil
         return
     end
-    local where: Vector3 = ball.Position
+    local where = ball.Position
     local before = lastBall
     lastBall = where
     if not before or where.Y >= before.Y then
         return
     end
     for _, rim in Court.rims() do
-        local center: Vector3 = rim.Position
+        local center = rim.Position
         local dx, dz = where.X - center.X, where.Z - center.Z
         if dx * dx + dz * dz < 1.44 and before.Y >= center.Y - 0.3 and where.Y < center.Y - 0.3 then
             Court.Dead = true
@@ -25698,13 +25698,13 @@ local WHISTLES = { "FOUL", "OUT OF BOUNDS", "VIOLATION", "SCORED", "INBOUND", "T
 local WHISTLE_WAIT = 6
 local WHISTLE_MAX = 15
 
-local statusLabel: any = nil
+local statusLabel = nil
 local statusText = ""
 local whistleOn = false
 local whistleSeen = false
 local whistleAt = -math.huge
 
-local function banner(player: any): any?
+local function banner(player)
     if statusLabel and statusLabel:IsDescendantOf(player) then
         return statusLabel
     end
@@ -25720,7 +25720,7 @@ local function banner(player: any): any?
     return statusLabel
 end
 
-local function whistled(player: any, inbound: boolean, now: number): boolean
+local function whistled(player, inbound, now)
     local label = if player then banner(player) else nil
     if label and label.Text ~= statusText then
         statusText = label.Text
@@ -25745,13 +25745,13 @@ local function whistled(player: any, inbound: boolean, now: number): boolean
     return whistleOn
 end
 
-local function trim(list: { any }, from: number, to: number)
+local function trim(list, from, to)
     for index = from, to do
         list[index] = nil
     end
 end
 
-function Court.refresh(now: number)
+function Court.refresh(now)
     Court.Now = now
     padTick(now)
     updatePing(now)
@@ -25799,7 +25799,7 @@ function Court.refresh(now: number)
     if folder and mine then
         readMe(mine)
         for _, character in roster do
-            local enemy: boolean? = nil
+            local enemy = nil
             if character.Parent == folder then
                 enemy = opponent(mine, character)
             end
@@ -25873,11 +25873,11 @@ function Court.refresh(now: number)
     Court.Stopped = stopped
 end
 
-local links: { any } = {}
-local touches: { [any]: Vector3 } = {}
+local links = {}
+local touches = {}
 Court.TouchOnly = false
 
-function Court.thumb(): boolean
+function Court.thumb()
     if next(touches) == nil then
         return false
     end
@@ -25900,21 +25900,21 @@ end
 function Court.start()
     pcall(function()
         Court.TouchOnly = userInput.TouchEnabled == true and userInput.KeyboardEnabled ~= true
-        table.insert(links, userInput.TouchStarted:Connect(function(input: any)
+        table.insert(links, userInput.TouchStarted:Connect(function(input)
             touches[input] = input.Position
         end))
-        table.insert(links, userInput.TouchEnded:Connect(function(input: any)
+        table.insert(links, userInput.TouchEnded:Connect(function(input)
             touches[input] = nil
         end))
     end)
     pcall(function()
-        table.insert(links, userInput.InputBegan:Connect(function(input: any)
+        table.insert(links, userInput.InputBegan:Connect(function(input)
             padInput(input, true)
         end))
-        table.insert(links, userInput.InputChanged:Connect(function(input: any)
+        table.insert(links, userInput.InputChanged:Connect(function(input)
             padInput(input, false)
         end))
-        table.insert(links, userInput.InputEnded:Connect(function(input: any)
+        table.insert(links, userInput.InputEnded:Connect(function(input)
             if padTypes[input.UserInputType] and input.KeyCode == Enum.KeyCode.Thumbstick1 then
                 padInput(input, false)
             end
@@ -25955,17 +25955,17 @@ return Court
 end
 modules["defense"] = function(...)
 
-local import: (string) -> any = ...
-local Court: typeof(require("./court")) = import("court")
-local Config: typeof(require("./config")) = import("config")
-local Drive: typeof(require("./drive")) = import("drive")
+local import = ...
+local Court = import("court")
+local Config = import("config")
+local Drive = import("drive")
 
-local players: any = game:GetService("Players")
+local players = game:GetService("Players")
 
 local Defense = {}
 Defense.__index = Defense
 
-type Map = { [string]: any }
+
 
 local STEAL_COOLDOWN_MIN = 1.0
 local STEAL_COOLDOWN_MAX = 1.4
@@ -25975,7 +25975,7 @@ local STILL_SPEED = 2
 local STILL_TIME = 0.35
 local STILL_DRIFT = 0.35
 local BALL_REACH = 6
-local BOT_BUSY: { [string]: boolean } = { Shooting = true, Dunking = true, Layup = true, ContactLayup = true, Gathering = true, Passing = true, AwaitingPass = true, CatchingPass = true, MovingShot = true }
+local BOT_BUSY = { Shooting = true, Dunking = true, Layup = true, ContactLayup = true, Gathering = true, Passing = true, AwaitingPass = true, CatchingPass = true, MovingShot = true }
 local TRAIL = 64
 local STAND_IN = 0.8
 local STAND_OUT = 1.2
@@ -26035,7 +26035,7 @@ local FACE_SHARE = 0.45
 local FACE_RIM_NEAR = 10
 local SWAY_RATE = 0.9
 
-local LEGIT: { [string]: any } = {
+local LEGIT = {
     Lag = 0.07,
     Window = 0.1,
     ReadRate = 18,
@@ -26066,29 +26066,29 @@ local LEGIT: { [string]: any } = {
 
 local HOLD_ON = { HoldingG = true }
 local HOLD_OFF = { HoldingG = false }
-local NO_FOLLOW: { [string]: boolean } = { Shooting = true, Dunking = true, Layup = true, Gathering = true, Stealing = true, Blocking = true, Jumping = true, Rebounding = true, Passing = true, Inbounding = true, Stunned = true, Fouled = true, Diving = true }
-local SHOOTING: { [string]: boolean } = { Shooting = true, Dunking = true }
+local NO_FOLLOW = { Shooting = true, Dunking = true, Layup = true, Gathering = true, Stealing = true, Blocking = true, Jumping = true, Rebounding = true, Passing = true, Inbounding = true, Stunned = true, Fouled = true, Diving = true }
+local SHOOTING = { Shooting = true, Dunking = true }
 
 local flat = Court.flat
 local random = Random.new()
 
-local STEAL_FORMS: { (any) -> ...any } = {
-    function(_: any): ...any
+local STEAL_FORMS = {
+    function(_)
         return
     end,
-    function(_: any): ...any
+    function(_)
         return { Steal = true }
     end,
-    function(_: any): ...any
+    function(_)
         return { Stealing = true }
     end,
 }
 
-local function stealing(mine: any): boolean
+local function stealing(mine)
     return mine.Parent ~= nil and mine:GetAttribute("Action") == "Stealing"
 end
 
-function Defense.new(read: (string) -> any, player: any?): any
+function Defense.new(read, player)
     return setmetatable({
         Read = read,
         Player = player,
@@ -26096,49 +26096,49 @@ function Defense.new(read: (string) -> any, player: any?): any
         Recovering = false,
         LastSteal = -math.huge,
         StealWait = STEAL_COOLDOWN_MIN,
-        InRange = nil :: any,
+        InRange = nil,
         InRangeAt = 0,
         React = REACT_MIN,
-        Trail = table.create(TRAIL, Vector3.zero) :: { Vector3 },
-        TrailAt = table.create(TRAIL, -math.huge) :: { number },
+        Trail = table.create(TRAIL, Vector3.zero),
+        TrailAt = table.create(TRAIL, -math.huge),
         TrailIndex = 0,
         Guarding = false,
-        Owned = nil :: any,
+        Owned = nil,
         Drops = 0,
-        GuardOn = nil :: any,
+        GuardOn = nil,
         GuardAt = 0,
         HoldAt = -math.huge,
-        Handler = nil :: any,
-        Target = nil :: any,
+        Handler = nil,
+        Target = nil,
         Following = false,
-        Spot = nil :: Vector3?,
-        SpotFor = nil :: any,
-        SeenFor = nil :: any,
+        Spot = nil,
+        SpotFor = nil,
+        SeenFor = nil,
         SeenAt = Vector3.zero,
         Velocity = Vector3.zero,
-        FoeRim = nil :: any,
+        FoeRim = nil,
         FoeAt = -math.huge,
-        TeamRim = nil :: any,
+        TeamRim = nil,
         TeamAt = -math.huge,
-        Guess = nil :: any,
-        EngageFor = nil :: any,
+        Guess = nil,
+        EngageFor = nil,
         EngageAt = 0,
         Gap = 0,
-        Checked = {} :: { [any]: boolean },
+        Checked = {},
         GoalScore = 0,
         Standing = false,
         Pace = 1,
-        LastMine = nil :: any,
+        LastMine = nil,
         Errors = 0,
-        LastError = nil :: string?,
-        StallAt = nil :: number?,
+        LastError = nil,
+        StallAt = nil,
         RecoverAt = 0,
-        Stats = { Steers = 0, Heals = 0, Presses = 0, Resyncs = 0 } :: { [string]: number },
+        Stats = { Steers = 0, Heals = 0, Presses = 0, Resyncs = 0 },
     }, Defense)
 end
 
-local function nearest(origin: Vector3, range: number, holderOnly: boolean, current: any): any?
-    local best: any? = nil
+local function nearest(origin, range, holderOnly, current)
+    local best = nil
     local bestDistance = range
     local chars, roots, foe, held = Court.Chars, Court.Roots, Court.Foe, Court.Ball
     for index = 1, Court.Count do
@@ -26156,7 +26156,7 @@ local function nearest(origin: Vector3, range: number, holderOnly: boolean, curr
     return best
 end
 
-local function pastAt(trail: { Vector3 }, trailAt: { number }, slot: number, when: number): (Vector3, number)
+local function pastAt(trail, trailAt, slot, when)
     local newerPos, newerAt = trail[slot], trailAt[slot]
     for back = 1, TRAIL - 1 do
         local index = (slot - back - 1) % TRAIL + 1
@@ -26176,7 +26176,7 @@ local function pastAt(trail: { Vector3 }, trailAt: { number }, slot: number, whe
     return newerPos, newerAt
 end
 
-function Defense.setGuard(self: any, on: boolean, again: boolean?, urgent: boolean?): boolean
+function Defense.setGuard(self, on, again, urgent)
     if self.Guarding == on and not again then
         return false
     end
@@ -26200,7 +26200,7 @@ function Defense.setGuard(self: any, on: boolean, again: boolean?, urgent: boole
     return true
 end
 
-function Defense.dropStance(self: any, mine: any, now: number, force: boolean)
+function Defense.dropStance(self, mine, now, force)
     if mine:GetAttribute("HoldingG") ~= true then
         self.Drops = 0
         if now - self.HoldAt > OWN_KEEP then
@@ -26220,7 +26220,7 @@ function Defense.dropStance(self: any, mine: any, now: number, force: boolean)
     end
 end
 
-function Defense.rest(self: any)
+function Defense.rest(self)
     self.Recovering = false
     self:settle()
     self.Following = false
@@ -26237,11 +26237,11 @@ function Defense.rest(self: any)
     self.PlantUntil = nil
 end
 
-function Defense.settle(self: any)
+function Defense.settle(self)
     Drive.clear("Guard")
 end
 
-function Defense.reset(self: any)
+function Defense.reset(self)
     self.GuardOn = nil
     self.SeenTarget = nil
     self.PressAt = nil
@@ -26254,7 +26254,7 @@ function Defense.reset(self: any)
     self:rest()
 end
 
-function Defense.recover(self: any, now: number)
+function Defense.recover(self, now)
     if not self.Recovering then
         self.Recovering = true
         self.RecoverAt = now
@@ -26262,7 +26262,7 @@ function Defense.recover(self: any, now: number)
     self.GuardOn = nil
 end
 
-function Defense.learn(self: any, now: number)
+function Defense.learn(self, now)
     local checked = self.Checked
     for character in checked do
         if character.Parent == nil or not SHOOTING[character:GetAttribute("Action")] then
@@ -26292,7 +26292,7 @@ function Defense.learn(self: any, now: number)
     end
 end
 
-function Defense.check(self: any, character: any, rim: any)
+function Defense.check(self, character, rim)
     if self.Checked[character] then
         return
     end
@@ -26303,15 +26303,15 @@ function Defense.check(self: any, character: any, rim: any)
     end
 end
 
-function Defense.goal(self: any, character: any?): any?
+function Defense.goal(self, character)
     if not character or self.GoalScore < 0 then
         return nil
     end
     return Court.goal(character)
 end
 
-local function farthestFrom(rim: any): any?
-    local best: any? = nil
+local function farthestFrom(rim)
+    local best = nil
     local bestDistance = 30
     for _, other in Court.rims() do
         local distance = (other.Position - rim.Position).Magnitude
@@ -26323,7 +26323,7 @@ local function farthestFrom(rim: any): any?
     return best
 end
 
-function Defense.known(self: any): (any?, any?)
+function Defense.known(self)
     if self.FoeRim and self.FoeRim.Parent == nil then
         self.FoeRim = nil
     end
@@ -26333,7 +26333,7 @@ function Defense.known(self: any): (any?, any?)
     return self.FoeRim, self.TeamRim
 end
 
-function Defense.attackRim(self: any): any?
+function Defense.attackRim(self)
     local own = self:goal(Court.Mine)
     if own then
         return own
@@ -26348,7 +26348,7 @@ function Defense.attackRim(self: any): any?
     return nil
 end
 
-function Defense.rimFor(self: any, theirs: Vector3, mine: Vector3, target: any?): any?
+function Defense.rimFor(self, theirs, mine, target)
     local rims = Court.rims()
     local count = #rims
     if count == 0 then
@@ -26383,9 +26383,9 @@ function Defense.rimFor(self: any, theirs: Vector3, mine: Vector3, target: any?)
     end
     local moving = self.Velocity
     local speed = moving.Magnitude
-    local best: any? = nil
+    local best = nil
     local bestScore = math.huge
-    local guessScore: number? = nil
+    local guessScore = nil
     for _, rim in rims do
         local score = flat(rim.Position - mine).Magnitude - flat(rim.Position - theirs).Magnitude
         if speed > 8 then
@@ -26409,9 +26409,9 @@ function Defense.rimFor(self: any, theirs: Vector3, mine: Vector3, target: any?)
     return best
 end
 
-function Defense.frontAxis(self: any, target: any, theirRoot: any, at: Vector3, here: Vector3): (Vector3, boolean, number?, number?)
+function Defense.frontAxis(self, target, theirRoot, at, here)
     local look = flat(theirRoot.CFrame.LookVector)
-    local face: Vector3? = if look.Magnitude > 0.1 then look.Unit else nil
+    local face = if look.Magnitude > 0.1 then look.Unit else nil
     local rim = self:rimFor(at, here, target)
     if rim then
         local toRim = flat(rim.Position - at)
@@ -26441,8 +26441,8 @@ function Defense.frontAxis(self: any, target: any, theirRoot: any, at: Vector3, 
     return Vector3.new(0, 0, 1), false, nil, nil
 end
 
-function Defense.easeOut(self: any, root: any, now: number)
-    local p: { [string]: any } = self.P or LEGIT
+function Defense.easeOut(self, root, now)
+    local p = self.P or LEGIT
     local moving = Drive.velocity("Guard")
     if not moving or moving.Magnitude < 0.4 then
         self:rest()
@@ -26459,9 +26459,9 @@ function Defense.easeOut(self: any, root: any, now: number)
     Drive.set("Guard", root.Position, self.Top or 14, false, false, Vector3.zero, p.Drive)
 end
 
-function Defense.follow(self: any, mine: any, root: any, target: any?, now: number, dt: number, delay: number, predict: number)
+function Defense.follow(self, mine, root, target, now, dt, delay, predict)
     local read = self.Read
-    local p: { [string]: any } = self.P or LEGIT
+    local p = self.P or LEGIT
     local action = Court.Action
     if action == "BlowbyPush" or action == "Bumping" then
         self.AnkleAt = now
@@ -26508,8 +26508,8 @@ function Defense.follow(self: any, mine: any, root: any, target: any?, now: numb
         self.LagScale = if p.Wander > 0 then random:NextNumber(0.85, 1.5) else 1
         self.Ramp = if recent or p.Ramp <= 0 then 1 else 0
     end
-    local theirs: Vector3 = theirRoot.Position
-    local here: Vector3 = root.Position
+    local theirs = theirRoot.Position
+    local here = root.Position
     local offset = flat(theirs - here)
     local distance = offset.Magnitude
     local trail, trailAt = self.Trail, self.TrailAt
@@ -26539,13 +26539,13 @@ function Defense.follow(self: any, mine: any, root: any, target: any?, now: numb
         self:easeOut(root, now)
         return
     end
-    local lead: Vector3 = self.Velocity
+    local lead = self.Velocity
     local theirSpeed = lead.Magnitude
     local reachAhead = lead * (predict * p.Horizon)
     if reachAhead.Magnitude > LEAD_MOST then
         reachAhead = reachAhead.Unit * LEAD_MOST
     end
-    local pred: Vector3 = seen + reachAhead
+    local pred = seen + reachAhead
     local theirAction = target:GetAttribute("Action")
     if read("AntiAnkle") == true and distance < 8 and (theirAction == "Dribbling" or theirAction == "BlowingBy") then
         self.BraceUntil = now + 0.6
@@ -26554,8 +26554,8 @@ function Defense.follow(self: any, mine: any, root: any, target: any?, now: numb
     if self.BraceUntil and now < self.BraceUntil then
         wanted += 1.2
     end
-    local axis: Vector3, onRim, theirToRim, mineToRim = self:frontAxis(target, theirRoot, pred, here)
-    local toward: Vector3? = if onRim then axis else nil
+    local axis, onRim, theirToRim, mineToRim = self:frontAxis(target, theirRoot, pred, here)
+    local toward = if onRim then axis else nil
     if toward and theirSpeed > LANE_FROM then
         local heading = lead / theirSpeed
         if heading:Dot(axis) > 0 then
@@ -26572,7 +26572,7 @@ function Defense.follow(self: any, mine: any, root: any, target: any?, now: numb
         gap = math.min(wanted, math.max(theirToRim - 1.5, 1))
     end
     local across = Vector3.new(-axis.Z, 0, axis.X)
-    local raw: Vector3 = seen + across * reachAhead:Dot(across) + axis * (reachAhead:Dot(axis) * ALONG_LEAD + gap)
+    local raw = seen + across * reachAhead:Dot(across) + axis * (reachAhead:Dot(axis) * ALONG_LEAD + gap)
     if mineToRim and theirToRim and distance < 6 and theirToRim + 1.5 < mineToRim and theirSpeed > 6 and not self.Recovering then
         self:recover(now)
     end
@@ -26613,7 +26613,7 @@ function Defense.follow(self: any, mine: any, root: any, target: any?, now: numb
     if not cutting and p.Sway > 0 then
         raw += across * (math.sin(now * SWAY_RATE + (self.Phase or 0) * 1.7) * p.Sway)
     end
-    local spot: Vector3? = self.Spot
+    local spot = self.Spot
     if not spot or self.SpotFor ~= target or (raw - spot).Magnitude > 12 then
         spot = raw
     else
@@ -26624,7 +26624,7 @@ function Defense.follow(self: any, mine: any, root: any, target: any?, now: numb
     self.Following = true
     self.FollowedAt = now
     self.EaseUntil = nil
-    local toSpot = flat((spot :: Vector3) - here)
+    local toSpot = flat((spot) - here)
     local span = toSpot.Magnitude
     if not self.Recovering and now - (self.EngageAt or 0) > 0.4 and span > RECOVER and theirSpeed > 6 then
         self:recover(now)
@@ -26658,7 +26658,7 @@ function Defense.follow(self: any, mine: any, root: any, target: any?, now: numb
         self.Ramp = ramp
         top *= p.RampFloor + (1 - p.RampFloor) * ramp * ramp * (3 - 2 * ramp)
     end
-    local before: number? = self.Top
+    local before = self.Top
     if before and top < before then
         top = math.max(top, before - SLOW_DOWN * math.min(dt, 0.1))
     end
@@ -26673,7 +26673,7 @@ function Defense.follow(self: any, mine: any, root: any, target: any?, now: numb
     elseif span < STAND_IN and theirSpeed < STAND_SPEED and mySpeed < 3 then
         self.Standing = true
     end
-    local want: Vector3 = Vector3.zero
+    local want = Vector3.zero
     if not self.Standing then
         local cap = top
         if span < CHOP then
@@ -26752,7 +26752,7 @@ function Defense.follow(self: any, mine: any, root: any, target: any?, now: numb
     end
     if distance > 0.05 then
         local out = offset / -distance
-        local mine0: Vector3 = Drive.velocity("Guard") or flat(root.AssemblyLinearVelocity)
+        local mine0 = Drive.velocity("Guard") or flat(root.AssemblyLinearVelocity)
         local closingNow = math.max((lead - mine0):Dot(out), 0)
         local room = p.Near + closingNow * 0.15
         if distance < room then
@@ -26811,15 +26811,15 @@ function Defense.follow(self: any, mine: any, root: any, target: any?, now: numb
             want = want * 0.15
         end
     end
-    local held: Vector3? = self.WantLast
+    local held = self.WantLast
     if p.WantRate > 0 and held and not turning then
         want = held:Lerp(want, 1 - math.exp(-p.WantRate * math.min(dt, 0.1)))
     end
     self.WantLast = want
-    Drive.set("Guard", spot :: Vector3, top, false, false, want, if chasing then p.Chase else p.Drive)
+    Drive.set("Guard", spot, top, false, false, want, if chasing then p.Chase else p.Drive)
 end
 
-function Defense.stealOk(self: any, root: any, handlerRoot: any, handler: any): string?
+function Defense.stealOk(self, root, handlerRoot, handler)
     local toHandler = flat(handlerRoot.Position - root.Position)
     local length = toHandler.Magnitude
     if length < 0.5 then
@@ -26844,7 +26844,7 @@ function Defense.stealOk(self: any, root: any, handlerRoot: any, handler: any): 
     return nil
 end
 
-local function closingSpeed(here: Vector3): number
+local function closingSpeed(here)
     local best = 0
     local roots, foe, held, motion = Court.Roots, Court.Foe, Court.Ball, Court.Motion
     for index = 1, Court.Count do
@@ -26863,9 +26863,9 @@ local function closingSpeed(here: Vector3): number
     return best
 end
 
-local PASSING: { [string]: boolean } = { Passing = true, Inbounding = true }
+local PASSING = { Passing = true, Inbounding = true }
 
-local function notLive(mine: any, root: any): boolean
+local function notLive(mine, root)
     local chars, held = Court.Chars, Court.Ball
     local holders = if Court.HasBall and Court.carries(mine, root) then 1 else 0
     for index = 1, Court.Count do
@@ -26879,7 +26879,7 @@ local function notLive(mine: any, root: any): boolean
     return holders ~= 1
 end
 
-local function teamHolds(root: any): boolean
+local function teamHolds(root)
     if Court.HasBall and Court.ballNear(root.Position, BALL_REACH) ~= false then
         return true
     end
@@ -26892,7 +26892,7 @@ local function teamHolds(root: any): boolean
     return false
 end
 
-function Defense.step(self: any, now: number, dt: number)
+function Defense.step(self, now, dt)
     local ok, why = pcall(self.run, self, now, dt)
     if not ok then
         self.Errors += 1
@@ -26901,7 +26901,7 @@ function Defense.step(self: any, now: number, dt: number)
     end
 end
 
-function Defense.run(self: any, now: number, dt: number)
+function Defense.run(self, now, dt)
     local mine, root = Court.Mine, Court.Root
     local read = self.Read
     local guardOn = read("AutoGuard") == true
@@ -26984,15 +26984,15 @@ function Defense.run(self: any, now: number, dt: number)
         self:rest()
         return
     end
-    local p: { [string]: any } = LEGIT
+    local p = LEGIT
     if self.P ~= p then
         self.P = p
         self.EngageFor = nil
         self:rest()
     end
-    local delay: number = (read("GuardDelay") or 200) / 1000
-    local predict: number = (read("GuardPredict") or 60) / 100
-    local here: Vector3 = root.Position
+    local delay = (read("GuardDelay") or 200) / 1000
+    local predict = (read("GuardPredict") or 60) / 100
+    local here = root.Position
     local guardRange = read("GuardRange") or 0
     local moveOn = guardOn and read("GuardMove") == true
     self.MoveOn = moveOn
@@ -27003,7 +27003,7 @@ function Defense.run(self: any, now: number, dt: number)
     local search = math.max(walkTo, holdTo)
     local handler = if stealOn then nearest(here, math.huge, true, self.Handler) else nil
     self.Handler = handler
-    local target: any = nil
+    local target = nil
     local benched = mine:GetAttribute("OnCourt") == false and mine:GetAttribute("InGame") == false
     if guardOn and not benched and not Court.Dead and not notLive(mine, root) and not teamHolds(root) then
         if read("GuardTarget") == Config.GUARD_NEAREST then
@@ -27085,11 +27085,11 @@ function Defense.run(self: any, now: number, dt: number)
     self:steal(now, mine, root, here, handler)
 end
 
-local function isBot(character: any): boolean
+local function isBot(character)
     return Court.bot(character) or players:FindFirstChild(character.Name) == nil
 end
 
-function Defense.steal(self: any, now: number, mine: any, root: any, here: Vector3, handler: any): string?
+function Defense.steal(self, now, mine, root, here, handler)
     local read = self.Read
     local handlerRoot = Court.root(handler)
     if not handlerRoot then
@@ -27199,7 +27199,7 @@ function Defense.steal(self: any, now: number, mine: any, root: any, here: Vecto
     return nil
 end
 
-function Defense.shutdown(self: any)
+function Defense.shutdown(self)
     local mine = Court.mine()
     local stuck = mine ~= nil and self.Owned == mine and mine:GetAttribute("HoldingG") == true
     pcall(self.setGuard, self, false, stuck, true)
@@ -27210,12 +27210,12 @@ return Defense
 end
 modules["drive"] = function(...)
 
-local import: (string) -> any = ...
-local Court: typeof(require("./court")) = import("court")
+local import = ...
+local Court = import("court")
 
 local Drive = {}
 
-type Map = { [string]: any }
+
 
 local LIMIT = 27
 local TURN = 140
@@ -27228,7 +27228,7 @@ local KEY_BACK = 0.24
 local KEY_ON = 5
 local KEY_OFF = 2.5
 local KEY_GAP = 0.14
-local KEYSETS: { [number]: { [string]: boolean } } = {
+local KEYSETS = {
     [0] = { W = true },
     [1] = { W = true, D = true },
     [2] = { D = true },
@@ -27239,7 +27239,7 @@ local KEYSETS: { [number]: { [string]: boolean } } = {
     [7] = { W = true, A = true },
 }
 
-local PROFILES: { [string]: Map } = {
+local PROFILES = {
     Block = { Priority = 4, Accel = 60, Base = 8, Gain = 4, Stop = 0.25, Resume = 0.4, Near = 1, Far = 1.8 },
     Dunk = { Priority = 3, Accel = 38, Base = 6, Gain = 1.6, Stop = 2, Resume = 4 },
     Guard = { Priority = 2, Accel = 75, Brake = 200, Base = 1.5, Gain = 5, Stop = 0.8, Resume = 1.6, Direct = true, Turn = math.rad(280) },
@@ -27247,27 +27247,27 @@ local PROFILES: { [string]: Map } = {
     Queue = { Priority = 0, Accel = 60, Base = 5, Gain = 3, Stop = 1, Resume = 1.5 },
 }
 
-local owner: string? = nil
+local owner = nil
 local goal = Vector3.zero
 local topSpeed = 0
 local useKey = false
 local forced = false
 local setAt = -math.huge
-local pace: number? = nil
+local pace = nil
 local moving = false
-local last: Vector3? = nil
+local last = nil
 local lastAt = -math.huge
 local userAt = -math.huge
-local feed: Vector3? = nil
+local feed = nil
 local seenNative = 0
 local seenAt = -math.huge
-local tuning: Map? = nil
-local sector: number? = nil
+local tuning = nil
+local sector = nil
 local sectorAt = -math.huge
 local toggledAt = -math.huge
-local keyed: Vector3? = nil
+local keyed = nil
 
-function Drive.set(name: string, target: Vector3, speed: number, key: boolean, force: boolean, match: Vector3?, tune: Map?)
+function Drive.set(name, target, speed, key, force, match, tune)
     local now = os.clock()
     local current = owner
     if current and current ~= name and now - setAt < FRESH and PROFILES[current].Priority > PROFILES[name].Priority then
@@ -27287,32 +27287,32 @@ function Drive.set(name: string, target: Vector3, speed: number, key: boolean, f
     setAt = now
 end
 
-function Drive.clear(name: string)
+function Drive.clear(name)
     if owner == name then
         owner = nil
     end
 end
 
-function Drive.moving(name: string): boolean
+function Drive.moving(name)
     return owner == name and moving
 end
 
-function Drive.velocity(name: string): Vector3?
+function Drive.velocity(name)
     if owner == name and moving then
         return keyed or last
     end
     return nil
 end
 
-function Drive.since(now: number): number
+function Drive.since(now)
     return now - lastAt
 end
 
-function Drive.active(): boolean
+function Drive.active()
     return owner ~= nil and moving and keyed == nil
 end
 
-local function halt(mover: any, hands: boolean?)
+local function halt(mover, hands)
     local pressing = Court.Held or os.clock() - Court.KeysOff < FRESH
     if sector then
         toggledAt = os.clock()
@@ -27348,9 +27348,9 @@ local function release()
     Court.holdKeys("Drive", nil)
 end
 
-local function steer(now: number, profile: Map, part: any)
+local function steer(now, profile, part)
     local velocity = Court.flat(part.AssemblyLinearVelocity)
-    local want: Vector3
+    local want
     if profile.Direct then
         want = Court.flat(feed or Vector3.zero)
         local size = want.Magnitude
@@ -27407,7 +27407,7 @@ local function steer(now: number, profile: Map, part: any)
     Court.holdKeys("Drive", KEYSETS[pick])
 end
 
-function Drive.begin(now: number)
+function Drive.begin(now)
     local _, mover = Court.proxy()
     if not mover then
         Court.UserMoving = false
@@ -27432,7 +27432,7 @@ function Drive.begin(now: number)
     Court.UserMoving = now - userAt < 0.25
 end
 
-function Drive.finish(now: number, dt: number)
+function Drive.finish(now, dt)
     local part, mover = Court.proxy()
     local name = owner
     local live = name ~= nil and now - setAt < FRESH and part ~= nil and mover ~= nil
@@ -27464,7 +27464,7 @@ function Drive.finish(now: number, dt: number)
     if profile.Direct then
         local want = feed or Vector3.zero
         local wx, wz = want.X, want.Z
-        local native: Vector3 = mover.Velocity
+        local native = mover.Velocity
         local nativeSpeed = math.sqrt(native.X * native.X + native.Z * native.Z)
         if Court.Keys and nativeSpeed > 4 and (not last or (native - last).Magnitude > 0.05) then
             seenNative, seenAt = nativeSpeed, now
@@ -27534,7 +27534,7 @@ function Drive.finish(now: number, dt: number)
             return
         end
         local top = topSpeed
-        local native: Vector3 = mover.Velocity
+        local native = mover.Velocity
         local nativeSpeed = math.sqrt(native.X * native.X + native.Z * native.Z)
         if useKey and Court.Held and nativeSpeed > 4 and (not last or (native - last).Magnitude > 0.05) then
             seenNative, seenAt = nativeSpeed, now
@@ -27587,7 +27587,7 @@ function Drive.finish(now: number, dt: number)
     local current = math.sqrt(velocity.X * velocity.X + velocity.Z * velocity.Z)
     local speed = math.max(pace or current, current)
     local top = topSpeed
-    local native: Vector3 = mover.Velocity
+    local native = mover.Velocity
     local nativeSpeed = math.sqrt(native.X * native.X + native.Z * native.Z)
     if useKey and Court.Held and nativeSpeed > 4 and (not last or (native - last).Magnitude > 0.05) then
         top = math.min(top, nativeSpeed + 0.3)
@@ -27623,19 +27623,19 @@ return Drive
 end
 modules["enhancer"] = function(...)
 
-local import: (string) -> any = ...
-local Court: typeof(require("./court")) = import("court")
+local import = ...
+local Court = import("court")
 
 local Enhancer = {}
 Enhancer.__index = Enhancer
 
 local LIMIT = 0.25
 
-function Enhancer.new(read: (string) -> any): any
+function Enhancer.new(read)
     return setmetatable({ Read = read }, Enhancer)
 end
 
-function Enhancer.step(self: any, glide: any?)
+function Enhancer.step(self, glide)
     local mine = Court.Mine
     local part = Court.proxy()
     local amount = math.min(tonumber(self.Read("DribbleEnhancerAmount")) or 0, LIMIT)
@@ -27644,14 +27644,14 @@ function Enhancer.step(self: any, glide: any?)
         or mine:GetAttribute("Stunned") == true or (glide and glide.Wrote) then
         return
     end
-    local velocity: Vector3 = part.AssemblyLinearVelocity
+    local velocity = part.AssemblyLinearVelocity
     if velocity.Magnitude <= 0 then
         return
     end
     part.CFrame += velocity.Unit * amount
 end
 
-function Enhancer.shutdown(self: any) end
+function Enhancer.shutdown(self) end
 
 return Enhancer
 end
@@ -27659,13 +27659,13 @@ modules["env"] = function(...)
 
 local Env = {}
 
-local httpService: any = game:GetService("HttpService")
+local httpService = game:GetService("HttpService")
 
-local function pick(value: any): any
+local function pick(value)
     return if type(value) == "function" then value else nil
 end
 
-local globals: any = nil
+local globals = nil
 if type(getgenv) == "function" then
     local ok, env = pcall(getgenv)
     if ok and type(env) == "table" then
@@ -27697,22 +27697,22 @@ Env.getidentity = pick(getthreadidentity) or pick(get_thread_identity) or pick(g
 local canRead = type(isfile) == "function" and type(readfile) == "function"
 local canWrite = type(writefile) == "function"
 
-function Env.get(name: string): any
+function Env.get(name)
     return globals[name]
 end
 
-function Env.set(name: string, value: any)
+function Env.set(name, value)
     globals[name] = value
 end
 
-local function readJson(path: string): any
+local function readJson(path)
     if not isfile(path) then
         return nil
     end
     return httpService:JSONDecode(readfile(path))
 end
 
-function Env.readJson(path: string): any
+function Env.readJson(path)
     if not canRead then
         return nil
     end
@@ -27720,11 +27720,11 @@ function Env.readJson(path: string): any
     return if ok and type(value) == "table" then value else nil
 end
 
-local function writeJson(path: string, value: any)
+local function writeJson(path, value)
     writefile(path, httpService:JSONEncode(value))
 end
 
-function Env.writeJson(path: string, value: any): boolean
+function Env.writeJson(path, value)
     if not canWrite then
         return false
     end
@@ -27735,14 +27735,14 @@ return Env
 end
 modules["esp"] = function(...)
 
-local import: (string) -> any = ...
-local Court: typeof(require("./court")) = import("court")
-local Config: typeof(require("./config")) = import("config")
+local import = ...
+local Court = import("court")
+local Config = import("config")
 
 local Esp = {}
 Esp.__index = Esp
 
-type Map = { [string]: any }
+
 
 local LIFT = Vector3.new(0, 3.4, 0)
 local DROP = Vector3.new(0, 2.8, 0)
@@ -27751,26 +27751,26 @@ local TRACK = Color3.fromRGB(30, 32, 38)
 local SEGMENTS = 32
 local OFF_SCREEN = 220
 
-local circleX: { number } = table.create(SEGMENTS + 1)
-local circleZ: { number } = table.create(SEGMENTS + 1)
+local circleX = table.create(SEGMENTS + 1)
+local circleZ = table.create(SEGMENTS + 1)
 for index = 0, SEGMENTS do
     local angle = index / SEGMENTS * math.pi * 2
     circleX[index + 1] = math.cos(angle)
     circleZ[index + 1] = math.sin(angle)
 end
-local points: { Vector3 } = table.create(SEGMENTS + 1)
+local points = table.create(SEGMENTS + 1)
 
-local function tint(read: (string) -> any, flag: string): Color3
-    local color: any = read(flag)
+local function tint(read, flag)
+    local color = read(flag)
     local kind = typeof(color)
     return if kind == "Color3" then color else Config.DEFAULTS[flag]
 end
 
-function Esp.new(read: (string) -> any): any
-    return setmetatable({ Read = read, Labels = setmetatable({}, { __mode = "k" }) :: any }, Esp)
+function Esp.new(read)
+    return setmetatable({ Read = read, Labels = setmetatable({}, { __mode = "k" }) }, Esp)
 end
 
-local function label(labels: { [any]: Map }, character: any, holder: boolean): string
+local function label(labels, character, holder)
     local entry = labels[character]
     if not entry then
         entry = {}
@@ -27791,7 +27791,7 @@ local function label(labels: { [any]: Map }, character: any, holder: boolean): s
     return text
 end
 
-local function floorRing(canvas: any, center: Vector3, color: Color3, alpha: number)
+local function floorRing(canvas, center, color, alpha)
     for index = 1, SEGMENTS + 1 do
         points[index] = Vector3.new(center.X + circleX[index] * 1.8, center.Y, center.Z + circleZ[index] * 1.8)
     end
@@ -27799,7 +27799,7 @@ local function floorRing(canvas: any, center: Vector3, color: Color3, alpha: num
     canvas.worldPath(points, color, 0.8 * alpha, 2)
 end
 
-local function segments(labels: { [any]: Map }, character: any, holder: boolean, color: Color3): any
+local function segments(labels, character, holder, color)
     local entry = labels[character]
     if not entry then
         entry = {}
@@ -27809,7 +27809,7 @@ local function segments(labels: { [any]: Map }, character: any, holder: boolean,
     if entry.Runs and entry.RunRole == role and entry.RunHolder == holder and entry.RunColor == color and entry.RunName == character.Name then
         return entry.Runs
     end
-    local runs: { any } = { { Text = character.Name, Color = color } }
+    local runs = { { Text = character.Name, Color = color } }
     if role then
         runs[2] = { Text = tostring(role), Color = "Sub" }
     end
@@ -27818,13 +27818,13 @@ local function segments(labels: { [any]: Map }, character: any, holder: boolean,
     return built
 end
 
-function Esp.draw(self: any, canvas: any, chip: any?)
+function Esp.draw(self, canvas, chip)
     local read = self.Read
     local root = Court.Root
     if read("Esp") ~= true or not canvas or not root then
         return
     end
-    local here: Vector3 = root.Position
+    local here = root.Position
     local maxDistance = read("EspDistance") or 300
     local showTeam = read("EspTeam") == true
     local showStamina = read("EspStamina") == true
@@ -27849,7 +27849,7 @@ function Esp.draw(self: any, canvas: any, chip: any?)
         local holder = carry[index]
         local other = roots[index]
         if (enemy or showTeam) and (holder or not onlyBall) and other.Parent ~= nil then
-            local where: Vector3 = other.Position
+            local where = other.Position
             local distance = (where - here).Magnitude
             if distance <= maxDistance then
                 local fade = math.clamp((maxDistance - distance) / (maxDistance * 0.2), 0, 1)
@@ -27868,7 +27868,7 @@ function Esp.draw(self: any, canvas: any, chip: any?)
                         if entry.KeyName ~= name then
                             entry.KeyName, entry.Key = name, "esp:" .. name
                         end
-                        local bar: any = nil
+                        local bar = nil
                         if type(stamina) == "number" then
                             bar = entry.Bar or {}
                             entry.Bar = bar
@@ -27895,17 +27895,17 @@ return Esp
 end
 modules["extras"] = function(...)
 
-local import: (string) -> any = ...
-local Config: typeof(require("./config")) = import("config")
-local Court: typeof(require("./court")) = import("court")
-local Drive: typeof(require("./drive")) = import("drive")
+local import = ...
+local Config = import("config")
+local Court = import("court")
+local Drive = import("drive")
 
 local Extras = {}
 Extras.__index = Extras
 
-type Map = { [string]: any }
 
-local players: any = game:GetService("Players")
+
+local players = game:GetService("Players")
 local flat = Court.flat
 
 local SPOT_RANGE = 7.5
@@ -27918,19 +27918,19 @@ local ANKLE_COOLDOWN = 1.8
 local ANKLE_RANGE = 5.5
 local ANKLE_LEAN = 5
 
-function Extras.new(read: (string) -> any): any
+function Extras.new(read)
     return setmetatable({
         Read = read,
         SpotAt = 0,
         JoinedAt = -math.huge,
-        LastPad = nil :: Map?,
+        LastPad = nil,
         WasInGame = false,
-        QueueAt = nil :: number?,
+        QueueAt = nil,
         AnkleAt = -math.huge,
     }, Extras)
 end
 
-local function attribute(name: string): any
+local function attribute(name)
     local mine = Court.Mine
     local value = if mine then mine:GetAttribute(name) else nil
     if value == nil then
@@ -27943,7 +27943,7 @@ local function attribute(name: string): any
     return value
 end
 
-local function padPart(item: any): any?
+local function padPart(item)
     if item:IsA("BasePart") then
         return item
     end
@@ -27951,16 +27951,16 @@ local function padPart(item: any): any?
     return if circle and circle:IsA("BasePart") then circle else nil
 end
 
-function Extras.nearestPad(self: any): (Map?, Vector3?)
+function Extras.nearestPad(self)
     local root = Court.Root
     local map = workspace:FindFirstChild("Map")
     local courts = if map then map:FindFirstChild("Courts") else nil
     if not root or not courts then
         return nil, nil
     end
-    local here: Vector3 = root.Position
-    local best: Map? = nil
-    local bestPosition: Vector3? = nil
+    local here = root.Position
+    local best = nil
+    local bestPosition = nil
     local bestDistance = math.huge
     for _, court in courts:GetChildren() do
         local spots = court:FindFirstChild("Spots")
@@ -27985,7 +27985,7 @@ function Extras.nearestPad(self: any): (Map?, Vector3?)
     return best, bestPosition
 end
 
-function Extras.joinSpot(self: any, pad: Map): boolean
+function Extras.joinSpot(self, pad)
     local folder = Court.service("SpotService")
     local remote = if folder then folder:FindFirstChild("JoinSpot") else nil
     if not remote then
@@ -27996,7 +27996,7 @@ function Extras.joinSpot(self: any, pad: Map): boolean
     return Court.send(remote, pad)
 end
 
-function Extras.spots(self: any, now: number)
+function Extras.spots(self, now)
     local read = self.Read
     local spotOn = read("AutoSpot") == true
     local queueOn = read("AutoQueue") == true
@@ -28036,7 +28036,7 @@ function Extras.spots(self: any, now: number)
         self.Fails = 0
     end
     local queueing = false
-    local queued: number? = self.QueueAt
+    local queued = self.QueueAt
     if queueOn and queued and now >= queued then
         if now - queued > QUEUE_WINDOW or not self.LastPad then
             self.QueueAt = nil
@@ -28062,8 +28062,8 @@ function Extras.spots(self: any, now: number)
     self:joinSpot(pad)
 end
 
-function Extras.walk(self: any)
-    local target: Vector3? = self.WalkTo
+function Extras.walk(self)
+    local target = self.WalkTo
     local root = Court.Root
     if not target or not root or self.Read("AutoQueue") ~= true or Court.HandsOff then
         if self.Walking then
@@ -28076,7 +28076,7 @@ function Extras.walk(self: any)
     Drive.set("Queue", Vector3.new(target.X, root.Position.Y, target.Z), 14, true, false)
 end
 
-function Extras.ankle(self: any, now: number)
+function Extras.ankle(self, now)
     if self.Read("AutoAnkle") ~= true or now - self.AnkleAt < ANKLE_COOLDOWN then
         return
     end
@@ -28098,8 +28098,8 @@ function Extras.ankle(self: any, now: number)
     end
     look = look.Unit
     local right = Vector3.new(-look.Z, 0, look.X)
-    local here: Vector3 = root.Position
-    local lean: number? = nil
+    local here = root.Position
+    local lean = nil
     local chars, roots, foe = Court.Chars, Court.Roots, Court.Foe
     for index = 1, Court.Count do
         if foe[index] then
@@ -28135,13 +28135,13 @@ function Extras.ankle(self: any, now: number)
     Court.send(remote, keys[hand], sprint, heading)
 end
 
-function Extras.step(self: any, now: number)
+function Extras.step(self, now)
     pcall(self.spots, self, now)
     pcall(self.walk, self)
     pcall(self.ankle, self, now)
 end
 
-function Extras.shutdown(self: any)
+function Extras.shutdown(self)
     self.WalkTo = nil
     if self.Walking then
         self.Walking = false
@@ -28153,8 +28153,8 @@ return Extras
 end
 modules["floor"] = function(...)
 
-local import: (string) -> any = ...
-local Env: typeof(require("./env")) = import("env")
+local import = ...
+local Env = import("env")
 
 local Floor = {}
 Floor.__index = Floor
@@ -28166,9 +28166,9 @@ local LINE_LIFT = 0.03
 local FLAT = CFrame.Angles(-math.pi / 2, 0, 0)
 local ARC_PHASE = -math.pi / 2
 
-type Item = { Object: any, Last: { [string]: any }, Used: boolean }
 
-local function holder(): any?
+
+local function holder()
     local hui = Env.gethui
     if hui then
         local ok, folder = pcall(hui)
@@ -28180,7 +28180,7 @@ local function holder(): any?
     return if ok then core else nil
 end
 
-function Floor.new(): any?
+function Floor.new()
     local previous = Env.get(KEEP)
     if previous then
         pcall(function()
@@ -28189,13 +28189,13 @@ function Floor.new(): any?
         Env.set(KEEP, nil)
     end
     local parent = holder()
-    local ok, anchor = pcall(function(): any
+    local ok, anchor = pcall(function()
         return workspace.Terrain
     end)
     if not parent or not ok or not anchor then
         return nil
     end
-    local made, folder = pcall(function(): any
+    local made, folder = pcall(function()
         local item = Instance.new("Folder")
         item.Name = "OkloFloor"
         item.Parent = parent
@@ -28209,23 +28209,23 @@ function Floor.new(): any?
     pcall(function()
         inverse = anchor.CFrame:Inverse()
     end)
-    return setmetatable({ Folder = folder, Anchor = anchor, Inverse = inverse, Items = {} :: { [string]: Item }, Groups = {} :: { [string]: any } }, Floor)
+    return setmetatable({ Folder = folder, Anchor = anchor, Inverse = inverse, Items = {}, Groups = {} }, Floor)
 end
 
-local function put(item: Item, property: string, value: any)
+local function put(item, property, value)
     if item.Last[property] ~= value then
         item.Last[property] = value
         item.Object[property] = value
     end
 end
 
-function Floor.get(self: any, key: string, class: string): Item?
-    local item: Item? = self.Items[key]
+function Floor.get(self, key, class)
+    local item = self.Items[key]
     if item then
         item.Used = true
         return item
     end
-    local ok, object = pcall(function(): any
+    local ok, object = pcall(function()
         local made = Instance.new(class)
         made.Adornee = self.Anchor
         made.AlwaysOnTop = false
@@ -28236,28 +28236,28 @@ function Floor.get(self: any, key: string, class: string): Item?
     if not ok or not object then
         return nil
     end
-    local made: Item = { Object = object, Last = {}, Used = true }
+    local made = { Object = object, Last = {}, Used = true }
     self.Items[key] = made
     return made
 end
 
-local function place(self: any, item: Item, world: CFrame)
+local function place(self, item, world)
     put(item, "CFrame", self.Inverse * world)
 end
 
-function Floor.start(self: any)
+function Floor.start(self)
     for _, item in self.Items do
         item.Used = false
     end
 end
 
-function Floor.finish(self: any)
+function Floor.finish(self)
     for _, item in self.Items do
         put(item, "Visible", item.Used)
     end
 end
 
-function Floor.disc(self: any, key: string, x: number, y: number, z: number, radius: number, color: Color3, alpha: number, inner: number?)
+function Floor.disc(self, key, x, y, z, radius, color, alpha, inner)
     local item = self:get(key, "CylinderHandleAdornment")
     if not item then
         return
@@ -28271,7 +28271,7 @@ function Floor.disc(self: any, key: string, x: number, y: number, z: number, rad
     place(self, item, CFrame.new(x, y, z) * FLAT)
 end
 
-function Floor.arc(self: any, key: string, center: Vector3, front: Vector3, inner: number, outer: number, y: number, color: Color3, alpha: number)
+function Floor.arc(self, key, center, front, inner, outer, y, color, alpha)
     local item = self:get(key, "CylinderHandleAdornment")
     if not item then
         return
@@ -28286,12 +28286,12 @@ function Floor.arc(self: any, key: string, center: Vector3, front: Vector3, inne
     place(self, item, CFrame.new(center.X, y, center.Z) * CFrame.Angles(0, yaw, 0) * FLAT)
 end
 
-function Floor.ring(self: any, key: string, x: number, y: number, z: number, radius: number, color: Color3, fill: number, line: number)
+function Floor.ring(self, key, x, y, z, radius, color, fill, line)
     self:disc(key .. "~f", x, y, z, radius, color, fill)
     self:disc(key .. "~o", x, y + LINE_LIFT, z, radius, color, line, math.max(radius - EDGE, 0))
 end
 
-function Floor.zone(self: any, key: string, center: Vector3, front: Vector3, inner: number, outer: number, y: number, color: Color3, fill: number, line: number)
+function Floor.zone(self, key, center, front, inner, outer, y, color, fill, line)
     self:arc(key .. "~f", center, front, inner, outer, y, color, fill)
     local top = y + LINE_LIFT
     self:arc(key .. "~a", center, front, math.max(outer - EDGE, inner), outer, top, color, line)
@@ -28312,7 +28312,7 @@ function Floor.zone(self: any, key: string, center: Vector3, front: Vector3, inn
     end
 end
 
-function Floor.strip(self: any, key: string, near: { Vector3 }, far: { Vector3 }, color: Color3, alpha: number)
+function Floor.strip(self, key, near, far, color, alpha)
     local group = self.Groups[key]
     if group and group.Near == near and group.Far == far then
         for _, item in group.Items do
@@ -28325,7 +28325,7 @@ function Floor.strip(self: any, key: string, near: { Vector3 }, far: { Vector3 }
             item.Used = false
         end
     end
-    local items: { Item } = {}
+    local items = {}
     for index = 1, math.min(#near, #far) - 1 do
         local a, b, c, d = near[index], near[index + 1], far[index], far[index + 1]
         local along = b - a
@@ -28345,7 +28345,7 @@ function Floor.strip(self: any, key: string, near: { Vector3 }, far: { Vector3 }
     self.Groups[key] = { Near = near, Far = far, Items = items }
 end
 
-function Floor.clear(self: any)
+function Floor.clear(self)
     pcall(function()
         self.Folder:Destroy()
     end)
@@ -28360,13 +28360,13 @@ return Floor
 end
 modules["glide"] = function(...)
 
-local import: (string) -> any = ...
-local Court: typeof(require("./court")) = import("court")
+local import = ...
+local Court = import("court")
 
 local Glide = {}
 Glide.__index = Glide
 
-local ACTIONS: { [string]: string } = { Dribbling = "DribbleGlide", Gathering = "GatherGlide", Shooting = "ShotGlide" }
+local ACTIONS = { Dribbling = "DribbleGlide", Gathering = "GatherGlide", Shooting = "ShotGlide" }
 
 local LIMIT = 27
 local HARD_CAP = 1.2
@@ -28375,11 +28375,11 @@ local PINNED_TIME = 0.15
 local MIN_TIME = 0.35
 local RUN_MEMORY = 0.3
 
-function Glide.new(read: (string) -> any, autoGreen: any?): any
-    return setmetatable({ Read = read, Green = autoGreen, Action = nil :: any, Direction = nil :: Vector3?, Speed = 0, Wrote = nil :: Vector3?, Done = false }, Glide)
+function Glide.new(read, autoGreen)
+    return setmetatable({ Read = read, Green = autoGreen, Action = nil, Direction = nil, Speed = 0, Wrote = nil, Done = false }, Glide)
 end
 
-local function serverVelocity(mine: any): Vector3
+local function serverVelocity(mine)
     local value = mine:GetAttribute("ServerVelocity")
     if typeof(value) == "Vector3" then
         return Vector3.new(value.X, 0, value.Z)
@@ -28387,8 +28387,8 @@ local function serverVelocity(mine: any): Vector3
     return Vector3.zero
 end
 
-function Glide.letGo(self: any, mine: any?, mover: any?)
-    local wrote: Vector3? = self.Wrote
+function Glide.letGo(self, mine, mover)
+    local wrote = self.Wrote
     self.Wrote = nil
     self.Seen = nil
     self.PinnedAt = nil
@@ -28401,7 +28401,7 @@ function Glide.letGo(self: any, mine: any?, mover: any?)
     end
 end
 
-function Glide.physics(self: any)
+function Glide.physics(self)
     local mine = Court.Mine
     local action = if mine then mine:GetAttribute("Action") else nil
     local flag = if type(action) == "string" then ACTIONS[action] else nil
@@ -28462,12 +28462,12 @@ function Glide.physics(self: any)
         return
     end
     local heading = Court.heading()
-    local direction: Vector3? = heading or self.Direction
+    local direction = heading or self.Direction
     if not direction then
         self:letGo(mine, mover)
         return
     end
-    local limit: number = self.Read(flag .. "Speed") or 10
+    local limit = self.Read(flag .. "Speed") or 10
     if action == "Gathering" then
         local distance = Court.rimDistance(part.Position)
         if distance and distance < 13 then
@@ -28487,9 +28487,9 @@ function Glide.physics(self: any)
     if not heading then
         self.Speed = self.Speed * math.exp(-3 * dt)
     end
-    local entry: number = self.Entry or limit
+    local entry = self.Entry or limit
     local cap = limit + math.max(entry - limit, 0) * math.exp(-10 * elapsed)
-    local speed: number = math.min(self.Speed, cap)
+    local speed = math.min(self.Speed, cap)
     if elapsed > length then
         speed *= math.clamp(1 - (elapsed - length) / (length * 0.75), 0, 1)
     end
@@ -28528,7 +28528,7 @@ function Glide.physics(self: any)
         local server = mine:GetAttribute("ServerVelocity")
         game0 = if dribble and typeof(server) ~= "Vector3" then self.Wrote else serverVelocity(mine)
     else
-        local seen: Vector3? = self.Seen
+        local seen = self.Seen
         local fresh = not (seen and (game0 - seen).Magnitude < 0.05)
         self.Seen = nil
         if dribble and fresh and Vector3.new(game0.X, 0, game0.Z).Magnitude >= math.min(speed, LIMIT) then
@@ -28556,8 +28556,8 @@ return Glide
 end
 modules["greennote"] = function(...)
 
-local import: (string) -> any = ...
-local Env: typeof(require("./env")) = import("env")
+local import = ...
+local Env = import("env")
 
 local GreenNote = {}
 
@@ -28578,7 +28578,7 @@ local LINES = {
     "Please do not report auto green as broken when it isn't.",
 }
 
-function GreenNote.attach(ui: any)
+function GreenNote.attach(ui)
     local saved = Env.readJson(FILE)
     local hidden = type(saved) == "table" and saved.Hidden == true
     local was = false
@@ -28591,7 +28591,7 @@ function GreenNote.attach(ui: any)
         Width = 440,
         Height = TOP + #LINES * LINE + SECTION + SWITCH + GAP + BUTTON + EDGE,
         Locked = true,
-        Render = function(kit: any, window: any)
+        Render = function(kit, window)
             local now = os.clock()
             waited += math.min(now - seen, 0.1)
             seen = now
@@ -28623,7 +28623,7 @@ function GreenNote.attach(ui: any)
         end,
     })
 
-    ui:onFrame(function(frame: any)
+    ui:onFrame(function(frame)
         local on = ui:get("AutoGreen") == true
         if on and not was and not hidden then
             pending = true
@@ -28655,9 +28655,9 @@ modules["hidename"] = function(...)
 local HideName = {}
 HideName.__index = HideName
 
-local players: any = game:GetService("Players")
-local textService: any = game:GetService("TextService")
-local assetService: any = game:GetService("AssetService")
+local players = game:GetService("Players")
+local textService = game:GetService("TextService")
+local assetService = game:GetService("AssetService")
 
 local MIN_TOKEN = 3
 local REFRESH_EVERY = 1.5
@@ -28680,9 +28680,9 @@ local GOLDEN = 2.39996323
 local DRIFT = 0.02
 local MEASURE_CAP = 4000
 
-local ENTITIES: { [string]: string } = { lt = "<", gt = ">", amp = "&", quot = "\"", apos = "'" }
+local ENTITIES = { lt = "<", gt = ">", amp = "&", quot = "\"", apos = "'" }
 
-local SHAPES: { [string]: string } = {
+local SHAPES = {
     a = "x-x111", b = "a-x110", c = "x--110", d = "x-a110", e = "x-x111", f = "-a-100", g = "x-d110",
     h = "a-x100", k = "a-x001", l = "-a-000", m = "xxx100", n = "x-x100", o = "x-x110", p = "d-x110",
     q = "x-d110", r = "x--100", s = "---111", t = "-t-110", u = "x-x010", v = "x-x010", w = "xxx010",
@@ -28691,7 +28691,7 @@ local SHAPES: { [string]: string } = {
     W = "ccc010", O = "c-c110", ["1"] = "-c-000", ["7"] = "--c100",
 }
 
-local function escape(text: string): string
+local function escape(text)
     text = string.gsub(text, "&", "&amp;")
     text = string.gsub(text, "<", "&lt;")
     text = string.gsub(text, ">", "&gt;")
@@ -28700,15 +28700,15 @@ local function escape(text: string): string
     return text
 end
 
-local function plainOf(text: string, rich: boolean): (string, { number })
-    local map: { number } = {}
+local function plainOf(text, rich)
+    local map = {}
     if not rich then
         for index = 1, #text + 1 do
             map[index] = index
         end
         return text, map
     end
-    local out: { string } = {}
+    local out = {}
     local size = 0
     local at = 1
     while at <= #text do
@@ -28728,10 +28728,10 @@ local function plainOf(text: string, rich: boolean): (string, { number })
             if name and stop and ENTITIES[name] then
                 size += 1
                 out[size] = ENTITIES[name]
-                for index = at + 1, (stop :: number) - 1 do
+                for index = at + 1, (stop) - 1 do
                     map[index] = size
                 end
-                at = stop :: number
+                at = stop
                 continue
             end
         end
@@ -28743,22 +28743,22 @@ local function plainOf(text: string, rich: boolean): (string, { number })
     return table.concat(out), map
 end
 
-local function mask(text: string, tokens: { string }, custom: string, remove: boolean, rich: boolean): (string, boolean, boolean, { { number } })
+local function mask(text, tokens, custom, remove, rich)
     local lowered = string.lower(text)
     local soft = custom == "" and not remove
-    local parts: { string } = {}
-    local spans: { { number } } = {}
+    local parts = {}
+    local spans = {}
     local at = 1
     local changed = false
-    local function plain(piece: string): string
+    local function plain(piece)
         if soft and not rich then
             return escape(piece)
         end
         return piece
     end
     while at <= #text do
-        local first: number? = nil
-        local last: number = 0
+        local first = nil
+        local last = 0
         for _, token in tokens do
             local s, e = string.find(lowered, token, at, true)
             if s and e and (first == nil or s < first or (s == first and e > last)) then
@@ -28797,7 +28797,7 @@ local function mask(text: string, tokens: { string }, custom: string, remove: bo
     return table.concat(parts), true, soft and not rich, spans
 end
 
-function HideName.new(read: (string) -> any, notify: ((boolean, string?) -> ())?): any
+function HideName.new(read, notify)
     return setmetatable({
         Read = read,
         Notify = notify,
@@ -28807,31 +28807,31 @@ function HideName.new(read: (string) -> any, notify: ((boolean, string?) -> ())?
         Custom = "",
         Signature = "",
         CheckedAt = 0,
-        Tokens = {} :: { string },
-        Originals = setmetatable({}, { __mode = "k" }) :: any,
-        Masked = setmetatable({}, { __mode = "k" }) :: any,
-        Flipped = setmetatable({}, { __mode = "k" }) :: any,
-        Links = setmetatable({}, { __mode = "k" }) :: any,
-        States = setmetatable({}, { __mode = "k" }) :: any,
-        Bakes = {} :: any,
-        Measures = {} :: any,
+        Tokens = {},
+        Originals = setmetatable({}, { __mode = "k" }),
+        Masked = setmetatable({}, { __mode = "k" }),
+        Flipped = setmetatable({}, { __mode = "k" }),
+        Links = setmetatable({}, { __mode = "k" }),
+        States = setmetatable({}, { __mode = "k" }),
+        Bakes = {},
+        Measures = {},
         MeasureCount = 0,
-        Roots = {} :: { any },
-        Editable = nil :: boolean?,
+        Roots = {},
+        Editable = nil,
     }, HideName)
 end
 
-local function textual(item: any): boolean
+local function textual(item)
     if item.Name == SMEAR then
         return false
     end
     return item:IsA("TextLabel") or item:IsA("TextButton") or item:IsA("TextBox")
 end
 
-local function gather(everyone: boolean): ({ string }, string)
-    local seen: { [string]: boolean } = {}
-    local tokens: { string } = {}
-    local function add(value: any)
+local function gather(everyone)
+    local seen = {}
+    local tokens = {}
+    local function add(value)
         if type(value) ~= "string" then
             return
         end
@@ -28866,8 +28866,8 @@ local function gather(everyone: boolean): ({ string }, string)
     return tokens, table.concat(tokens, "|")
 end
 
-local function characters(text: string): { string }
-    local list: { string } = {}
+local function characters(text)
+    local list = {}
     local ok = pcall(function()
         for _, code in utf8.codes(text) do
             list[#list + 1] = utf8.char(code)
@@ -28882,8 +28882,8 @@ local function characters(text: string): { string }
     return list
 end
 
-local function starts(text: string): { number }
-    local list: { number } = {}
+local function starts(text)
+    local list = {}
     local ok = pcall(function()
         for position in utf8.codes(text) do
             list[#list + 1] = position
@@ -28898,9 +28898,9 @@ local function starts(text: string): { number }
     return list
 end
 
-local function shapes(chars: { string }, edges: { number }, stroke: number): { { number } }
-    local rects: { { number } } = {}
-    local function add(l: number, t: number, r: number, b: number)
+local function shapes(chars, edges, stroke)
+    local rects = {}
+    local function add(l, t, r, b)
         if r > l and b > t then
             rects[#rects + 1] = { l, t, r, b }
         end
@@ -28943,7 +28943,7 @@ local function shapes(chars: { string }, edges: { number }, stroke: number): { {
             end
             local tall = string.find(code, "c", 1, true) ~= nil
             local top = if tall then CAP else XHEIGHT
-            local function stem(kind: string, l: number)
+            local function stem(kind, l)
                 if kind == "x" then
                     add(l, XHEIGHT, l + sw, BASE)
                 elseif kind == "a" then
@@ -28974,7 +28974,7 @@ local function shapes(chars: { string }, edges: { number }, stroke: number): { {
     return rects
 end
 
-local function bake(chars: { string }, edges: { number }, stroke: number, italic: boolean): (buffer, number, number, number, number)
+local function bake(chars, edges, stroke, italic)
     local pad = SIGMA * 3
     local leftLean = if italic then SHEAR * math.max(0, DESCENT + pad - BASE + 0.25) else 0
     local rightLean = if italic then SHEAR * math.max(0, BASE - (ASCENT - pad) - 0.25) else 0
@@ -28984,7 +28984,7 @@ local function bake(chars: { string }, edges: { number }, stroke: number, italic
     local width = math.max(1, math.ceil((span + pad * 2 + leftLean + rightLean) * TEXEL))
     local height = math.max(1, math.ceil((DESCENT - ASCENT + pad * 2) * TEXEL))
     local total = width * height
-    local ink: { number } = table.create(total, 0)
+    local ink = table.create(total, 0)
     for _, rect in shapes(chars, edges, stroke) do
         local top = (rect[2] - originY) * TEXEL
         local bottom = (rect[4] - originY) * TEXEL
@@ -29009,7 +29009,7 @@ local function bake(chars: { string }, edges: { number }, stroke: number, italic
     end
     local deviation = SIGMA * TEXEL
     local radius = math.ceil(deviation * 3)
-    local kernel: { number } = {}
+    local kernel = {}
     local sum = 0
     for offset = -radius, radius do
         local weight = math.exp(-(offset * offset) / (2 * deviation * deviation))
@@ -29019,7 +29019,7 @@ local function bake(chars: { string }, edges: { number }, stroke: number, italic
     for index, weight in kernel do
         kernel[index] = weight / sum
     end
-    local pass: { number } = table.create(total, 0)
+    local pass = table.create(total, 0)
     for row = 0, height - 1 do
         local base = row * width
         for col = 0, width - 1 do
@@ -29052,7 +29052,7 @@ local function bake(chars: { string }, edges: { number }, stroke: number, italic
     return pixels, width, height, originX, originY
 end
 
-local function strokeOf(face: any): number
+local function strokeOf(face)
     local weight = 400
     pcall(function()
         weight = face.Weight.Value
@@ -29060,14 +29060,14 @@ local function strokeOf(face: any): number
     return 0.075 + (math.clamp(weight, 100, 900) - 100) / 800 * 0.07
 end
 
-local function italicOf(item: any): boolean
+local function italicOf(item)
     local ok, italic = pcall(function()
         return item.FontFace.Style == Enum.FontStyle.Italic
     end)
     return ok and italic == true
 end
-local function padding(item: any, box: Vector2): (number, number, number, number)
-    local pad: any = item:FindFirstChildOfClass("UIPadding")
+local function padding(item, box)
+    local pad = item:FindFirstChildOfClass("UIPadding")
     if not pad then
         return 0, 0, 0, 0
     end
@@ -29077,13 +29077,13 @@ local function padding(item: any, box: Vector2): (number, number, number, number
         pad.PaddingBottom.Scale * box.Y + pad.PaddingBottom.Offset
 end
 
-local function wrapLine(widths: { [number]: number }, text: string, limit: number): { { number } }
-    local rows: { { number } } = {}
+local function wrapLine(widths, text, limit)
+    local rows = {}
     local from = 1
-    local fallback: number? = nil
-    local stops: { number } = {}
+    local fallback = nil
+    local stops = {}
     for position in string.gmatch(text, "() ") do
-        stops[#stops + 1] = position :: any
+        stops[#stops + 1] = position
     end
     stops[#stops + 1] = #text + 1
     for _, stop in stops do
@@ -29098,7 +29098,7 @@ local function wrapLine(widths: { [number]: number }, text: string, limit: numbe
     return rows
 end
 
-function HideName.layout(self: any, item: any, state: any): boolean
+function HideName.layout(self, item, state)
     local box = item.AbsoluteSize
     local bounds = item.TextBounds
     state.BoxX, state.BoxY, state.BoundX, state.BoundY = box.X, box.Y, bounds.X, bounds.Y
@@ -29114,8 +29114,8 @@ function HideName.layout(self: any, item: any, state: any): boolean
         spacing = item.LineHeight
     end)
     local wrapped = item.TextWrapped == true
-    local rows: { { number } } = {}
-    local function build(size: number): number
+    local rows = {}
+    local function build(size)
         table.clear(rows)
         local factor = size / REF
         for index, line in state.Lines do
@@ -29195,7 +29195,7 @@ function HideName.layout(self: any, item: any, state: any): boolean
     return state.Valid
 end
 
-local function proportional(item: any, state: any): (number?, number?)
+local function proportional(item, state)
     local box = item.AbsoluteSize
     local bounds = item.TextBounds
     if box.X == state.BoxX and box.Y == state.BoxY and bounds.X == state.BoundX and bounds.Y == state.BoundY then
@@ -29214,7 +29214,7 @@ local function proportional(item: any, state: any): (number?, number?)
     return rx, ry
 end
 
-local function fontKey(face: any, italic: boolean): string
+local function fontKey(face, italic)
     local key = "?"
     pcall(function()
         key = face.Family .. "|" .. face.Weight.Name .. "|" .. face.Style.Name
@@ -29222,12 +29222,12 @@ local function fontKey(face: any, italic: boolean): string
     return key .. "|" .. tostring(italic)
 end
 
-function HideName.texture(self: any, item: any, state: any, piece: any): any
+function HideName.texture(self, item, state, piece)
     local cached = state.Textures[piece.Key]
     if cached ~= nil then
         return cached
     end
-    local result: any = false
+    local result = false
     if self.Editable ~= false then
         local key = state.Font .. "|" .. piece.Text
         local shared = self.Bakes[key]
@@ -29238,7 +29238,7 @@ function HideName.texture(self: any, item: any, state: any, piece: any): any
                 local widths = state.Widths[piece.Line]
                 local chars = characters(piece.Text)
                 local positions = starts(piece.Text)
-                local edges: { number } = {}
+                local edges = {}
                 for index, position in positions do
                     local at = widths[piece.From + position - 1]
                     edges[index] = ((at or widths[piece.From]) - widths[piece.From]) / REF
@@ -29269,7 +29269,7 @@ function HideName.texture(self: any, item: any, state: any, piece: any): any
     return result
 end
 
-local function smear(piece: any): any
+local function smear(piece)
     local frame = Instance.new("Frame")
     frame.Name = OVERLAY
     frame.BorderSizePixel = 0
@@ -29304,28 +29304,28 @@ local function smear(piece: any): any
     end
     return frame
 end
-local function hostOf(item: any): any
-    local root: any = item:FindFirstAncestorWhichIsA("LayerCollector")
-    local highest: any = nil
-    local node: any = item
+local function hostOf(item)
+    local root = item:FindFirstAncestorWhichIsA("LayerCollector")
+    local highest = nil
+    local node = item
     while node and node ~= root do
         if node:IsA("GuiObject") and node.AutomaticSize ~= Enum.AutomaticSize.None then
             highest = node
         end
         node = node.Parent
     end
-    local host: any = if highest then highest.Parent else item
+    local host = if highest then highest.Parent else item
     while host and host ~= root and (not host:IsA("GuiObject") or host:FindFirstChildWhichIsA("UIGridStyleLayout") ~= nil) do
         host = host.Parent
     end
     return host or root
 end
 
-local function scaleOf(host: any): number
+local function scaleOf(host)
     local scale = 1
-    local node: any = host
+    local node = host
     while node and not node:IsA("LayerCollector") do
-        local found: any = node:FindFirstChildWhichIsA("UIScale")
+        local found = node:FindFirstChildWhichIsA("UIScale")
         if found and found.Scale > 0 then
             scale *= found.Scale
         end
@@ -29334,7 +29334,7 @@ local function scaleOf(host: any): number
     return scale
 end
 
-function HideName.sync(self: any, item: any, state: any)
+function HideName.sync(self, item, state)
     local holder = state.Holder
     local host = state.Host
     if not holder or not host or host == item or holder.Parent ~= host then
@@ -29350,13 +29350,13 @@ function HideName.sync(self: any, item: any, state: any)
     local x, y = shift.X / scale, shift.Y / scale
     local w, h = box.X / scale, box.Y / scale
     local wx, wy, ww, wh = math.floor(x), math.floor(y), math.floor(w), math.floor(h)
-    local function part(rest: number, span: number): number
+    local function part(rest, span)
         return if span > 0 then rest / span else 0
     end
     holder.Position = UDim2.new(part(x - wx, area.X), wx, part(y - wy, area.Y), wy)
     holder.Size = UDim2.new(part(w - ww, area.X), ww, part(h - wh, area.Y), wh)
     local visible = true
-    local node: any = item
+    local node = item
     while node and node ~= host do
         if node:IsA("GuiObject") and not node.Visible then
             visible = false
@@ -29380,7 +29380,7 @@ function HideName.sync(self: any, item: any, state: any)
     holder.Visible = visible
 end
 
-function HideName.holder(self: any, item: any, state: any): any
+function HideName.holder(self, item, state)
     local host = state.Host or item
     local holder = state.Holder
     if holder and holder.Parent == host then
@@ -29404,7 +29404,7 @@ function HideName.holder(self: any, item: any, state: any): any
     return holder
 end
 
-function HideName.style(self: any, item: any, state: any)
+function HideName.style(self, item, state)
     if state.Dead then
         return
     end
@@ -29430,7 +29430,7 @@ function HideName.style(self: any, item: any, state: any)
     end
 end
 
-function HideName.place(self: any, item: any, state: any)
+function HideName.place(self, item, state)
     if state.Dead then
         return
     end
@@ -29443,7 +29443,7 @@ function HideName.place(self: any, item: any, state: any)
     end
     self:layout(item, state)
     local bx, by = state.BoxX, state.BoxY
-    local used: { [any]: boolean } = {}
+    local used = {}
     if bx > 0 and by > 0 then
         for _, piece in state.Pieces do
             local overlay = state.Overlays[piece.Key]
@@ -29505,7 +29505,7 @@ function HideName.place(self: any, item: any, state: any)
     self:style(item, state)
 end
 
-function HideName.attach(self: any, item: any, state: any)
+function HideName.attach(self, item, state)
     state.Italic = italicOf(item)
     state.Font = fontKey(item.FontFace, state.Italic)
     if not self:layout(item, state) then
@@ -29524,8 +29524,8 @@ function HideName.attach(self: any, item: any, state: any)
     local host = hostOf(item)
     state.Host = host
     state.HostScale = scaleOf(host)
-    local root: any = item:FindFirstAncestorWhichIsA("LayerCollector")
-    local node: any = item.Parent
+    local root = item:FindFirstAncestorWhichIsA("LayerCollector")
+    local node = item.Parent
     while node and node ~= root do
         if node:IsA("GuiObject") and node.ClipsDescendants then
             state.Clips[#state.Clips + 1] = node
@@ -29555,7 +29555,7 @@ function HideName.attach(self: any, item: any, state: any)
             self:sync(item, state)
         end
         links[#links + 1] = item:GetPropertyChangedSignal("AbsolutePosition"):Connect(follow)
-        local walk: any = item
+        local walk = item
         while walk and walk ~= host do
             if walk:IsA("GuiObject") then
                 links[#links + 1] = walk:GetPropertyChangedSignal("Visible"):Connect(follow)
@@ -29566,7 +29566,7 @@ function HideName.attach(self: any, item: any, state: any)
     self:place(item, state)
 end
 
-function HideName.release(self: any, item: any)
+function HideName.release(self, item)
     local state = self.States[item]
     if not state then
         return
@@ -29588,11 +29588,11 @@ function HideName.release(self: any, item: any)
     table.clear(state.Textures)
 end
 
-function HideName.track(self: any, item: any, text: string, spans: { { number } }, rich: boolean)
+function HideName.track(self, item, text, spans, rich)
     self:release(item)
     local plain, map = plainOf(text, rich)
-    local lines: { string } = {}
-    local offsets: { number } = {}
+    local lines = {}
+    local offsets = {}
     local at = 1
     while true do
         local stop = string.find(plain, "\n", at, true)
@@ -29603,7 +29603,7 @@ function HideName.track(self: any, item: any, text: string, spans: { { number } 
         end
         at = stop + 1
     end
-    local parts: { any } = {}
+    local parts = {}
     for _, span in spans do
         local a = map[span[1]]
         local b = map[span[2] + 1] - 1
@@ -29643,8 +29643,8 @@ function HideName.track(self: any, item: any, text: string, spans: { { number } 
         local ok = pcall(function()
             local face = item.FontFace
             local prefix = fontKey(face, false) .. "|"
-            local params: any = nil
-            local function size(value: string): number
+            local params = nil
+            local function size(value)
                 local key = prefix .. value
                 local known = measures[key]
                 if known then
@@ -29669,7 +29669,7 @@ function HideName.track(self: any, item: any, text: string, spans: { { number } 
             local bar = size("|")
             local wrapped = item.TextWrapped == true
             for index, line in lines do
-                local want: { [number]: boolean } = { [1] = true, [#line + 1] = true }
+                local want = { [1] = true, [#line + 1] = true }
                 for _, part in parts do
                     if part.Line == index then
                         for _, position in starts(string.sub(line, part.From, part.To)) do
@@ -29680,11 +29680,11 @@ function HideName.track(self: any, item: any, text: string, spans: { { number } 
                 end
                 if wrapped then
                     for position in string.gmatch(line, "() ") do
-                        want[position :: any] = true
-                        want[(position :: any) + 1] = true
+                        want[position] = true
+                        want[(position) + 1] = true
                     end
                 end
-                local widths: { [number]: number } = {}
+                local widths = {}
                 for position in want do
                     if state.Dead then
                         return
@@ -29700,7 +29700,7 @@ function HideName.track(self: any, item: any, text: string, spans: { { number } 
     end)
 end
 
-function HideName.unflip(self: any, item: any)
+function HideName.unflip(self, item)
     local before = self.Flipped[item]
     if before ~= nil then
         self.Flipped[item] = nil
@@ -29710,7 +29710,7 @@ function HideName.unflip(self: any, item: any)
     end
 end
 
-function HideName.refresh(self: any, item: any, force: boolean?)
+function HideName.refresh(self, item, force)
     local ok, current = pcall(function()
         return item.Text
     end)
@@ -29763,7 +29763,7 @@ function HideName.refresh(self: any, item: any, force: boolean?)
     end
 end
 
-function HideName.watch(self: any, item: any)
+function HideName.watch(self, item)
     if self.Links[item] or not textual(item) then
         return
     end
@@ -29775,7 +29775,7 @@ function HideName.watch(self: any, item: any)
     self:refresh(item)
 end
 
-function HideName.cover(self: any, root: any)
+function HideName.cover(self, root)
     if not root then
         return
     end
@@ -29789,7 +29789,7 @@ function HideName.cover(self: any, root: any)
             end
         end
     end
-    local link = root.DescendantAdded:Connect(function(item: any)
+    local link = root.DescendantAdded:Connect(function(item)
         if self.On and textual(item) then
             self:watch(item)
         end
@@ -29797,7 +29797,7 @@ function HideName.cover(self: any, root: any)
     self.Roots[#self.Roots + 1] = link
 end
 
-function HideName.enable(self: any)
+function HideName.enable(self)
     if not players.LocalPlayer then
         return
     end
@@ -29806,7 +29806,7 @@ function HideName.enable(self: any)
     self.Signature = signature
     self.On = true
     if self.Notify then
-        local ui: string? = nil
+        local ui = nil
         if self.Custom ~= "" then
             ui = self.Custom
         elseif self.Remove then
@@ -29825,7 +29825,7 @@ function HideName.enable(self: any)
     end)
 end
 
-function HideName.disable(self: any)
+function HideName.disable(self)
     self.On = false
     for _, link in self.Roots do
         pcall(link.Disconnect, link)
@@ -29862,7 +29862,7 @@ function HideName.disable(self: any)
     end
 end
 
-function HideName.step(self: any, now: number)
+function HideName.step(self, now)
     local want = self.Read("HideName") == true
     if not want and not self.On then
         return
@@ -29901,7 +29901,7 @@ function HideName.step(self: any, now: number)
     end
 end
 
-function HideName.shutdown(self: any)
+function HideName.shutdown(self)
     if self.On then
         self:disable()
     end
@@ -29911,25 +29911,25 @@ return HideName
 end
 modules["hook"] = function(...)
 
-local import: (string) -> any = ...
-local Env: typeof(require("./env")) = import("env")
-local Court: typeof(require("./court")) = import("court")
-local Aero: typeof(require("./aero")) = import("aero")
+local import = ...
+local Env = import("env")
+local Court = import("court")
+local Aero = import("aero")
 
 local Hook = {}
 
-type Map = { [string]: any }
+
 
 local NAME = "__PBShootHook"
 local VERSION = 6
 
 local CAPTURE = { Sprint = true, Steal = true, Pass = true, Dribble = true, Jump = true, Clutch = true, HoldG = true }
 
-local getMethod: any = Env.getnamecallmethod
-local ours: any = Env.checkcaller
+local getMethod = Env.getnamecallmethod
+local ours = Env.checkcaller
 local stopped = false
 
-local function isPress(args: any): boolean
+local function isPress(args)
     for index = 1, args.n do
         local value = args[index]
         if type(value) == "boolean" then
@@ -29946,7 +29946,7 @@ local function isPress(args: any): boolean
     return true
 end
 
-local function dribbleKey(args: any): string
+local function dribbleKey(args)
     for index = 1, args.n do
         local value = args[index]
         if type(value) == "string" then
@@ -29963,7 +29963,7 @@ local function dribbleKey(args: any): string
     return "any"
 end
 
-local function capture(state: Map, name: string, args: any)
+local function capture(state, name, args)
     local press = isPress(args)
     state.Calls[name] = args
     if press then
@@ -29984,7 +29984,7 @@ local function capture(state: Map, name: string, args: any)
     end
 end
 
-local function watch(state: Map, remote: any, ...: any): boolean
+local function watch(state, remote, ...)
     if not getMethod or getMethod() ~= "FireServer" or typeof(remote) ~= "Instance" then
         return false
     end
@@ -30060,7 +30060,7 @@ local function watch(state: Map, remote: any, ...: any): boolean
     return false
 end
 
-local function wrapped(state: Map, name: string, ...: any): boolean
+local function wrapped(state, name, ...)
     if CAPTURE[name] then
         local owner = state.Owner
         if name == "Pass" and type(owner) == "table" and type(owner.BlockPass) == "function" and owner.BlockPass() == true then
@@ -30088,7 +30088,7 @@ local function wrapped(state: Map, name: string, ...: any): boolean
     return owner:shootCall((...)) == true
 end
 
-local function rawNamecall(): any
+local function rawNamecall()
     local getMeta = Env.getrawmetatable
     if not getMeta then
         return nil
@@ -30100,7 +30100,7 @@ local function rawNamecall(): any
     return nil
 end
 
-local function writeNamecall(target: any): boolean
+local function writeNamecall(target)
     local getMeta = Env.getrawmetatable
     if not getMeta or type(target) ~= "function" then
         return false
@@ -30118,7 +30118,7 @@ local function writeNamecall(target: any): boolean
     end))
 end
 
-local function probe(): boolean
+local function probe()
     local folder = Instance.new("Folder")
     folder.Name = "probe"
     local found = folder:FindFirstChild("none")
@@ -30130,10 +30130,10 @@ local function probe(): boolean
     return found == nil and isFolder == true and isPart == false and typeof(service) == "Instance" and type(children) == "table"
 end
 
-local function live(state: Map): (boolean, boolean)
+local function live(state)
     local seen = false
     local before, off = state.Watch, state.Off
-    state.Watch = function(): boolean
+    state.Watch = function()
         seen = true
         return false
     end
@@ -30144,8 +30144,8 @@ local function live(state: Map): (boolean, boolean)
     return seen, ok and works == true
 end
 
-local function putBack(state: Map)
-    local target: any = state.Clean or state.Original
+local function putBack(state)
+    local target = state.Clean or state.Original
     if type(target) ~= "function" then
         return
     end
@@ -30159,7 +30159,7 @@ local function putBack(state: Map)
     end
 end
 
-function Hook.install(): (any?, string?)
+function Hook.install()
     local existing = Env.get(NAME)
     if type(existing) == "table" and existing.Mode == "wrap" then
         existing.Owner = nil
@@ -30183,18 +30183,18 @@ function Hook.install(): (any?, string?)
         Env.set(NAME, nil)
     end
     local hookMeta = Env.hookmetamethod
-    local original: any = rawNamecall()
+    local original = rawNamecall()
     if not getMethod or (not hookMeta and (type(original) ~= "function" or not Env.setreadonly)) then
         return nil, "unsupported"
     end
-    local clean: any = original
+    local clean = original
     if type(original) == "function" and Env.clonefunction then
         local cloned, copy = pcall(Env.clonefunction, original)
         if cloned and type(copy) == "function" then
             clean = copy
         end
     end
-    local state: Map = {
+    local state = {
         Owner = nil,
         Version = VERSION,
         Watch = watch,
@@ -30207,8 +30207,8 @@ function Hook.install(): (any?, string?)
         Clean = clean,
         Claim = Hook,
     }
-    local old: any = clean
-    local function body(self: any, ...: any): ...any
+    local old = clean
+    local function body(self, ...)
         if not state.Off and getMethod and getMethod() == "FireServer" then
             local ok, hold = pcall(state.Watch, state, self, ...)
             if ok and hold == true then
@@ -30221,14 +30221,14 @@ function Hook.install(): (any?, string?)
         return nil, "stopped"
     end
     local why = "unsupported"
-    local wrappers: { any } = {}
+    local wrappers = {}
     if Env.newcclosure then
         table.insert(wrappers, Env.newcclosure)
     end
     table.insert(wrappers, false)
     Env.set(NAME, state)
     for _, wrap in wrappers do
-        local wrapped: any = body
+        local wrapped = body
         if wrap then
             local made, closure = pcall(wrap, body)
             wrapped = if made and type(closure) == "function" then closure else nil
@@ -30299,15 +30299,15 @@ function Hook.drain()
     end
 end
 
-local function bindWrap(owner: any, light: boolean?): boolean
+local function bindWrap(owner, light)
     local existing = Env.get(NAME)
-    local state: Map = if type(existing) == "table" and existing.Mode == "wrap" and existing.Version == VERSION
+    local state = if type(existing) == "table" and existing.Mode == "wrap" and existing.Version == VERSION
         then existing
         else { Version = VERSION, Mode = "wrap", SprintOn = nil, Calls = {}, Queue = {}, Press = {}, Dribbles = {} }
     if type(existing) == "table" and existing ~= state then
         existing.Owner = nil
     end
-    local installed = Aero.install(function(name: string, ...: any): boolean
+    local installed = Aero.install(function(name, ...)
         return wrapped(state, name, ...)
     end, light)
     if not installed then
@@ -30320,7 +30320,7 @@ local function bindWrap(owner: any, light: boolean?): boolean
     return true
 end
 
-function Hook.bind(owner: any, allowHook: boolean?, light: boolean?): (boolean, string?)
+function Hook.bind(owner, allowHook, light)
     local done, wrappedOk = pcall(bindWrap, owner, light)
     if done and wrappedOk then
         return true, "wrap"
@@ -30336,7 +30336,7 @@ function Hook.bind(owner: any, allowHook: boolean?, light: boolean?): (boolean, 
     return false, if ok then why else "broken"
 end
 
-function Hook.owned(owner: any): boolean
+function Hook.owned(owner)
     local state = Env.get(NAME)
     if type(state) ~= "table" or state.Claim ~= Hook or state.Owner ~= owner or state.Off then
         return false
@@ -30347,7 +30347,7 @@ function Hook.owned(owner: any): boolean
     return true
 end
 
-function Hook.mode(): string?
+function Hook.mode()
     local state = Env.get(NAME)
     if type(state) ~= "table" or state.Claim ~= Hook or state.Off then
         return nil
@@ -30389,39 +30389,39 @@ return Hook
 end
 modules["interface"] = function(...)
 
-local import: (string) -> any = ...
-local Changelog: typeof(require("./changelog")) = import("changelog")
-local Config: typeof(require("./config")) = import("config")
-local GreenNote: typeof(require("./greennote")) = import("greennote")
+local import = ...
+local Changelog = import("changelog")
+local Config = import("config")
+local GreenNote = import("greennote")
 
 local Interface = {}
 
-local function studs(value: number): string
+local function studs(value)
     local text = string.format("%.1f", value)
     return (string.gsub(text, "%.0$", "")) .. " studs"
 end
 
-local function fraction(value: number): string
+local function fraction(value)
     return string.format("%.2f", value)
 end
 
-local function milliseconds(value: number): string
+local function milliseconds(value)
     return string.format("%+d ms", math.floor(value + 0.5))
 end
 
-local function percent(value: number): string
+local function percent(value)
     return string.format("%d%%", math.floor(value + 0.5))
 end
 
-local function number(value: number): string
+local function number(value)
     return tostring(math.floor(value + 0.5))
 end
 
-local function length(value: number): string
+local function length(value)
     return string.format("%d ms", math.floor(value + 0.5))
 end
 
-local function delay(value: number): string
+local function delay(value)
     return if value <= 0 then "Instant" else string.format("%d ms", math.floor(value + 0.5))
 end
 
@@ -30448,8 +30448,8 @@ for _, entry in Config.MOVE_KEYS do
     table.insert(PRESET_FLAGS, "AutoMove" .. entry[2])
 end
 
-local function preset(on: { [string]: any }): { [string]: any }
-    local values: { [string]: any } = {}
+local function preset(on)
+    local values = {}
     for _, flag in PRESET_FLAGS do
         local default = Config.DEFAULTS[flag]
         values[flag] = if on[flag] ~= nil then on[flag] elseif type(default) == "boolean" and not Config.PARENT[flag] then false else default
@@ -30457,8 +30457,8 @@ local function preset(on: { [string]: any }): { [string]: any }
     return values
 end
 
-local function everythingOff(): { [string]: any }
-    local values: { [string]: any } = {}
+local function everythingOff()
+    local values = {}
     for _, flag in PRESET_FLAGS do
         if type(Config.DEFAULTS[flag]) == "boolean" and not Config.PARENT[flag] then
             values[flag] = false
@@ -30467,16 +30467,16 @@ local function everythingOff(): { [string]: any }
     return values
 end
 
-local function guardedMoves(values: { [string]: any }, picked: { string }): { [string]: any }
+local function guardedMoves(values, picked)
     for _, entry in Config.MOVE_KEYS do
         values["AutoMove" .. entry[2]] = table.find(picked, entry[2]) ~= nil
     end
     return values
 end
 
-function Interface.build(ui: any, actions: { [string]: any }?)
+function Interface.build(ui, actions)
     local defaults = Config.DEFAULTS
-    local function act(name: string, ...: any)
+    local function act(name, ...)
         local run = if actions then actions[name] else nil
         if type(run) == "function" then
             pcall(run, ...)
@@ -30485,7 +30485,7 @@ function Interface.build(ui: any, actions: { [string]: any }?)
 
     local touch = false
     pcall(function()
-        local input: any = game:GetService("UserInputService")
+        local input = game:GetService("UserInputService")
         touch = input.TouchEnabled == true and input.KeyboardEnabled ~= true
     end)
     local presets = {
@@ -30591,9 +30591,9 @@ function Interface.build(ui: any, actions: { [string]: any }?)
             }), {}),
         },
     }
-    local function presetCard(index: number, text: string, icon: string): { [string]: any }
+    local function presetCard(index, text, icon)
         local values = presets[index].Values
-        local function matches(): boolean
+        local function matches()
             for flag, value in values do
                 if ui:get(flag) ~= value then
                     return false
@@ -30606,7 +30606,7 @@ function Interface.build(ui: any, actions: { [string]: any }?)
             Icon = icon,
             Text = text,
             Active = matches,
-            Callback = function(window: any)
+            Callback = function(window)
                 for flag, value in values do
                     ui:set(flag, value)
                 end
@@ -30623,13 +30623,13 @@ function Interface.build(ui: any, actions: { [string]: any }?)
         },
     })
 
-    local function toggle(name: string, flag: string): { [string]: any }
+    local function toggle(name, flag)
         return { Name = name, Flag = flag, Default = defaults[flag] }
     end
-    local function slider(name: string, flag: string, low: number, high: number, step: number, format: ((number) -> string)?): { [string]: any }
+    local function slider(name, flag, low, high, step, format)
         return { Name = name, Flag = flag, Min = low, Max = high, Step = step, Default = defaults[flag], Format = format }
     end
-    local function note(text: string): { [string]: any }
+    local function note(text)
         return { Type = "Note", Text = text }
     end
 
@@ -30637,7 +30637,7 @@ function Interface.build(ui: any, actions: { [string]: any }?)
     local shoot = shootTab:section("SHOOT")
     shoot:presets({ Name = "Preset", Presets = presets })
     shoot:status({
-        Label = function(): string
+        Label = function()
             local read = if actions then actions.status else nil
             if type(read) ~= "function" then
                 return ""
@@ -30645,7 +30645,7 @@ function Interface.build(ui: any, actions: { [string]: any }?)
             local ok, line = pcall(read)
             return if ok and type(line) == "string" then line else ""
         end,
-        Show = function(): boolean
+        Show = function()
             return ui:get("AutoGreen") == true
         end,
     })
@@ -30711,7 +30711,7 @@ function Interface.build(ui: any, actions: { [string]: any }?)
                         Step = 5,
                         Default = defaults.PingComp,
                         Format = percent,
-                        Disabled = function(): boolean
+                        Disabled = function()
                             return ui:get("AutoPing") ~= false
                         end,
                     },
@@ -30919,7 +30919,7 @@ function Interface.build(ui: any, actions: { [string]: any }?)
             },
         },
     })
-    local autoMoves: { { [string]: any } } = {}
+    local autoMoves = {}
     for _, entry in Config.MOVE_KEYS do
         table.insert(autoMoves, {
             Name = "Use " .. entry[1],
@@ -30952,7 +30952,7 @@ function Interface.build(ui: any, actions: { [string]: any }?)
             },
         },
     })
-    local padMoves: { { [string]: any } } = {}
+    local padMoves = {}
     for _, entry in Config.PAD_MOVES do
         table.insert(padMoves, toggle("Use " .. entry[1], "PadMove" .. entry[2]))
     end
@@ -31012,7 +31012,7 @@ function Interface.build(ui: any, actions: { [string]: any }?)
             },
         },
     })
-    local names: { [string]: string } = {}
+    local names = {}
     for _, entry in Config.MOVE_KEYS do
         names[entry[2]] = entry[1]
     end
@@ -31266,36 +31266,36 @@ return Interface
 end
 modules["main"] = function(...)
 
-local import: (string) -> any = ...
-local Changelog: typeof(require("./changelog")) = import("changelog")
-local Config: typeof(require("./config")) = import("config")
-local Court: typeof(require("./court")) = import("court")
-local Drive: typeof(require("./drive")) = import("drive")
-local Env: typeof(require("./env")) = import("env")
-local AutoGreen: typeof(require("./autogreen")) = import("autogreen")
-local AutoShoot: typeof(require("./autoshoot")) = import("autoshoot")
-local AutoDunk: typeof(require("./autodunk")) = import("autodunk")
-local AutoBlock: typeof(require("./autoblock")) = import("autoblock")
-local AutoRebound: typeof(require("./autorebound")) = import("autorebound")
-local AutoPass: typeof(require("./autopass")) = import("autopass")
-local AutoDribble: typeof(require("./autodribble")) = import("autodribble")
-local BallMagnet: typeof(require("./ballmagnet")) = import("ballmagnet")
-local Combo: typeof(require("./combo")) = import("combo")
-local Contest: typeof(require("./contest")) = import("contest")
-local Defense: typeof(require("./defense")) = import("defense")
-local Esp: typeof(require("./esp")) = import("esp")
-local Extras: typeof(require("./extras")) = import("extras")
-local HideName: typeof(require("./hidename")) = import("hidename")
-local Glide: typeof(require("./glide")) = import("glide")
-local Enhancer: typeof(require("./enhancer")) = import("enhancer")
-local Interface: typeof(require("./interface")) = import("interface")
-local Moves: typeof(require("./moves")) = import("moves")
-local Movepad: typeof(require("./movepad")) = import("movepad")
-local Player: typeof(require("./player")) = import("player")
-local RimGuard: typeof(require("./rimguard")) = import("rimguard")
-local Rings: typeof(require("./rings")) = import("rings")
-local Servers: typeof(require("./servers")) = import("servers")
-local Stats: typeof(require("./stats")) = import("stats")
+local import = ...
+local Changelog = import("changelog")
+local Config = import("config")
+local Court = import("court")
+local Drive = import("drive")
+local Env = import("env")
+local AutoGreen = import("autogreen")
+local AutoShoot = import("autoshoot")
+local AutoDunk = import("autodunk")
+local AutoBlock = import("autoblock")
+local AutoRebound = import("autorebound")
+local AutoPass = import("autopass")
+local AutoDribble = import("autodribble")
+local BallMagnet = import("ballmagnet")
+local Combo = import("combo")
+local Contest = import("contest")
+local Defense = import("defense")
+local Esp = import("esp")
+local Extras = import("extras")
+local HideName = import("hidename")
+local Glide = import("glide")
+local Enhancer = import("enhancer")
+local Interface = import("interface")
+local Moves = import("moves")
+local Movepad = import("movepad")
+local Player = import("player")
+local RimGuard = import("rimguard")
+local Rings = import("rings")
+local Servers = import("servers")
+local Stats = import("stats")
 
 local REGISTRY = "__PracticalBasketballStop"
 local READER = "__PBRead"
@@ -31304,31 +31304,31 @@ local HOOK_DELAY = 0.8
 
 local COPY_FLAGS = { "AutoGreen", "AlwaysSprint", "AutoDribble", "DribbleCombo", "BlockDribbleKeys", "MoveKeys" }
 
-type Map = { [string]: any }
+
 
 local function reportMissing()
-    local found: { [string]: any } = {
+    local found = {
         getgenv = getgenv, hookmetamethod = hookmetamethod, newcclosure = newcclosure, getnamecallmethod = getnamecallmethod,
         checkcaller = checkcaller, gethui = gethui, request = request, isfile = isfile, readfile = readfile, writefile = writefile,
         makefolder = makefolder, isfolder = isfolder, setclipboard = setclipboard, queue_on_teleport = queue_on_teleport, Drawing = Drawing,
     }
     local order = { "getgenv", "hookmetamethod", "newcclosure", "getnamecallmethod", "checkcaller", "gethui", "request", "isfile", "readfile", "writefile", "makefolder", "isfolder", "setclipboard", "queue_on_teleport", "Drawing" }
-    local missing: { string } = {}
+    local missing = {}
     for _, name in order do
         if found[name] == nil then
             table.insert(missing, name)
         end
     end
-    local say: any = if type(warn) == "function" then warn else print
+    local say = if type(warn) == "function" then warn else print
     if #missing > 0 then
         say("[PB] this executor is missing: " .. table.concat(missing, ", ") .. ". The features that need them stay off, everything else runs")
     end
 end
 
-local LEFTOVERS: { [string]: string } = { OpenShot = "Highlight", OkloFloor = "Folder", OkloPad = "ScreenGui" }
+local LEFTOVERS = { OpenShot = "Highlight", OkloFloor = "Folder", OkloPad = "ScreenGui" }
 
 local function sweepLeftovers()
-    local places: { any } = {}
+    local places = {}
     if Env.gethui then
         local ok, hui = pcall(Env.gethui)
         if ok and hui then
@@ -31367,16 +31367,16 @@ local function stopPrevious()
     end
 end
 
-return function(OkloUI: any, reload: () -> (), Loader: any): Map?
+return function(OkloUI, reload, Loader)
     stopPrevious()
     pcall(reportMissing)
     pcall(sweepLeftovers)
     Court.Closing = false
     local running = true
     local hookAt = os.clock() + HOOK_DELAY
-    local ui: any
+    local ui
 
-    local function raw(flag: string): any
+    local function raw(flag)
         local value = ui:get(flag)
         if value == nil then
             return Config.DEFAULTS[flag]
@@ -31384,7 +31384,7 @@ return function(OkloUI: any, reload: () -> (), Loader: any): Map?
         return value
     end
 
-    local function read(flag: string): any
+    local function read(flag)
         if not running or not ui then
             return false
         end
@@ -31396,13 +31396,13 @@ return function(OkloUI: any, reload: () -> (), Loader: any): Map?
         return value
     end
 
-    local function notify(text: string)
+    local function notify(text)
         if running and ui then
             pcall(ui.Window.announce, ui.Window, text)
         end
     end
 
-    local function write(flag: string, value: any)
+    local function write(flag, value)
         if running and ui then
             pcall(ui.set, ui, flag, value)
         end
@@ -31426,19 +31426,19 @@ return function(OkloUI: any, reload: () -> (), Loader: any): Map?
     local rings = Rings.new(read)
     local contest = Contest.new(read, autoGreen)
     local moves = Moves.new(read)
-    local movepad = Movepad.new(read, write, function(move: string): boolean
+    local movepad = Movepad.new(read, write, function(move)
         return moves:play(move, true)
-    end, function(): boolean
+    end, function()
         if combo.Once ~= nil then
             return false
         end
         combo:playOnce()
         return true
     end)
-    autoGreen.BlockDribble = function(args: any): boolean
+    autoGreen.BlockDribble = function(args)
         return moves:blocks(args)
     end
-    autoGreen.BlockPass = function(): boolean
+    autoGreen.BlockPass = function()
         local check = Court.MenuPad
         return type(check) == "function" and check() == true
     end
@@ -31450,15 +31450,15 @@ return function(OkloUI: any, reload: () -> (), Loader: any): Map?
     local rimGuard = RimGuard.new(read, autoGreen)
     local extras = Extras.new(read)
     local stats = Stats.new(read)
-    local hideName = HideName.new(read, function(state: boolean, cover: string?)
-        local window: any = ui
+    local hideName = HideName.new(read, function(state, cover)
+        local window = ui
         if window and type(window.hideNames) == "function" then
             window:hideNames(state, cover)
         end
     end)
-    local connections: { any } = {}
-    local parts: { any } = { autoGreen, defense, autoShoot, autoDunk, autoBlock, autoRebound, autoPass, autoDribble, combo, ballMagnet, player, contest, extras, stats, hideName, movepad }
-    local closing: { any } = { defense, autoDunk, ballMagnet, player, contest, extras, stats, hideName, movepad, enhancer, autoGreen }
+    local connections = {}
+    local parts = { autoGreen, defense, autoShoot, autoDunk, autoBlock, autoRebound, autoPass, autoDribble, combo, ballMagnet, player, contest, extras, stats, hideName, movepad }
+    local closing = { defense, autoDunk, ballMagnet, player, contest, extras, stats, hideName, movepad, enhancer, autoGreen }
 
     local function sweep()
         for _, part in closing do
@@ -31509,7 +31509,7 @@ return function(OkloUI: any, reload: () -> (), Loader: any): Map?
         OnReload = reload,
     })
 
-    Court.MenuPad = function(): boolean
+    Court.MenuPad = function()
         local window = ui and ui.Window
         local pad = if type(window) == "table" then window.Pad else nil
         return running and type(pad) == "table" and pad.Live == true
@@ -31528,7 +31528,7 @@ return function(OkloUI: any, reload: () -> (), Loader: any): Map?
         playCombo = function()
             combo:playOnce()
         end,
-        playMove = function(move: string)
+        playMove = function(move)
             moves:play(move)
         end,
         findServer = function()
@@ -31540,13 +31540,13 @@ return function(OkloUI: any, reload: () -> (), Loader: any): Map?
                 write("PadPos" .. entry[2] .. "Y", -1)
             end
         end,
-        flip = function(flag: string, name: string)
+        flip = function(flag, name)
             local value = ui:get(flag) ~= true
             ui:set(flag, value)
             notify(name .. (if value then " on" else " off"))
         end,
         notify = notify,
-        status = function(): string
+        status = function()
             return autoGreen:status()
         end,
     })
@@ -31574,8 +31574,8 @@ return function(OkloUI: any, reload: () -> (), Loader: any): Map?
         end
     end
 
-    local runService: any = game:GetService("RunService")
-    table.insert(connections, runService.Heartbeat:Connect(function(delta: any)
+    local runService = game:GetService("RunService")
+    table.insert(connections, runService.Heartbeat:Connect(function(delta)
         if not running then
             return
         end
@@ -31605,7 +31605,7 @@ return function(OkloUI: any, reload: () -> (), Loader: any): Map?
         end
         pcall(enhancer.step, enhancer, glide)
     end))
-    local function beforePhysics(first: any, second: any)
+    local function beforePhysics(first, second)
         if not running then
             return
         end
@@ -31614,7 +31614,7 @@ return function(OkloUI: any, reload: () -> (), Loader: any): Map?
         local mine = Court.Mine
         local hands = mine ~= nil and Court.held(mine)
         Court.proxy()
-        local function run(name: string, fn: any, ...: any)
+        local function run(name, fn, ...)
             pcall(fn, ...)
         end
         run("drive begin", Drive.begin, now)
@@ -31628,13 +31628,13 @@ return function(OkloUI: any, reload: () -> (), Loader: any): Map?
             run("rimguard", rimGuard.physics, rimGuard)
         end
     end
-    local stepped, signal = pcall(function(): any
+    local stepped, signal = pcall(function()
         return runService.PreSimulation
     end)
     pcall(function()
         table.insert(connections, (if stepped and signal then signal else runService.Stepped):Connect(beforePhysics))
     end)
-    ui:onFrame(function(frame: Map)
+    ui:onFrame(function(frame)
         if not running then
             return
         end
@@ -31649,24 +31649,24 @@ return function(OkloUI: any, reload: () -> (), Loader: any): Map?
         pcall(ui.unload, ui)
     end)
 
-    local api: Map = {}
+    local api = {}
     function api.Stop()
         stop()
         pcall(ui.unload, ui)
     end
-    function api.PlayMove(move: string): boolean
+    function api.PlayMove(move)
         return moves:play(move)
     end
     function api.PlayCombo()
         combo:playOnce()
     end
-    function api.Contest(): (number, number, boolean)
+    function api.Contest()
         return contest.Value, contest.Gap, contest.Open
     end
-    function api.Glow(): number
+    function api.Glow()
         return contest.Glow
     end
-    function api.Block(): Map
+    function api.Block()
         return autoBlock.Stats
     end
     return api
@@ -31674,9 +31674,9 @@ end
 end
 modules["movepad"] = function(...)
 
-local import: (string) -> any = ...
-local Config: typeof(require("./config")) = import("config")
-local Env: typeof(require("./env")) = import("env")
+local import = ...
+local Config = import("config")
+local Env = import("env")
 
 local Movepad = {}
 Movepad.__index = Movepad
@@ -31699,11 +31699,11 @@ local STALE = -9
 local PENDING = 0.8
 local LEVEL = 2000
 
-local inputService: any = game:GetService("UserInputService")
+local inputService = game:GetService("UserInputService")
 
-local SLOTS: { [string]: number } = {}
+local SLOTS = {}
 do
-    local order: { string } = {}
+    local order = {}
     for _, entry in Config.PAD_MOVES do
         if Config.PAD_ON[entry[2]] == true then
             table.insert(order, entry[2])
@@ -31719,7 +31719,7 @@ do
     end
 end
 
-local function holder(): any?
+local function holder()
     local hui = Env.gethui
     if hui then
         local ok, folder = pcall(hui)
@@ -31731,12 +31731,12 @@ local function holder(): any?
     if ok and core then
         return core
     end
-    local players: any = game:GetService("Players")
+    local players = game:GetService("Players")
     local gui = if players.LocalPlayer then players.LocalPlayer:FindFirstChildOfClass("PlayerGui") else nil
     return gui
 end
 
-local function same(first: any, second: any): boolean
+local function same(first, second)
     if first == second then
         return true
     end
@@ -31744,11 +31744,11 @@ local function same(first: any, second: any): boolean
     return first.UserInputType == click and second.UserInputType == click
 end
 
-local function pressed(input: any): boolean
+local function pressed(input)
     return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
 end
 
-local function following(button: any, input: any): boolean
+local function following(button, input)
     local held = button.Input
     if not held then
         return false
@@ -31759,15 +31759,15 @@ local function following(button: any, input: any): boolean
     return held.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement
 end
 
-function Movepad.new(read: (string) -> any, write: (string, any) -> (), play: (string) -> boolean, combo: () -> boolean): any
+function Movepad.new(read, write, play, combo)
     return setmetatable({
         Read = read,
         Write = write,
         Play = play,
         Combo = combo,
-        Gui = nil :: any,
-        Buttons = {} :: { any },
-        Links = {} :: { any },
+        Gui = nil,
+        Buttons = {},
+        Links = {},
         Key = "",
         Width = 0,
         Height = 0,
@@ -31777,8 +31777,8 @@ function Movepad.new(read: (string) -> any, write: (string, any) -> (), play: (s
     }, Movepad)
 end
 
-function Movepad.wanted(self: any): { { string } }
-    local list: { { string } } = {}
+function Movepad.wanted(self)
+    local list = {}
     for _, entry in Config.PAD_MOVES do
         if self.Read("PadMove" .. entry[2]) == true then
             table.insert(list, entry)
@@ -31787,18 +31787,18 @@ function Movepad.wanted(self: any): { { string } }
     return list
 end
 
-function Movepad.scale(self: any): number
+function Movepad.scale(self)
     local value = tonumber(self.Read("PadSize")) or Config.DEFAULTS.PadSize
     return math.clamp(value, 50, 160) / 100
 end
 
-function Movepad.opacity(self: any): number
+function Movepad.opacity(self)
     local value = tonumber(self.Read("PadOpacity")) or Config.DEFAULTS.PadOpacity
     return math.clamp(value, 15, 100) / 100
 end
 
-function Movepad.fire(self: any, button: any): boolean
-    local ok, result = pcall(function(): boolean
+function Movepad.fire(self, button)
+    local ok, result = pcall(function()
         if button.Move == "RunCombo" then
             return self.Combo()
         end
@@ -31807,7 +31807,7 @@ function Movepad.fire(self: any, button: any): boolean
     return ok and result == true
 end
 
-function Movepad.press(self: any, button: any, input: any)
+function Movepad.press(self, button, input)
     local now = os.clock()
     button.Input = input
     button.Held = true
@@ -31818,14 +31818,14 @@ function Movepad.press(self: any, button: any, input: any)
     end
 end
 
-function Movepad.release(self: any, button: any)
+function Movepad.release(self, button)
     button.Input = nil
     button.Held = false
     button.Pending = nil
 end
 
-function Movepad.startDrag(self: any, button: any, point: Vector2)
-    local group: { any } = if self.Read("PadMoveAll") == true then self.Buttons else { button }
+function Movepad.startDrag(self, button, point)
+    local group = if self.Read("PadMoveAll") == true then self.Buttons else { button }
     for _, member in group do
         local position = member.Object.Position
         member.Origin = Vector2.new(position.X.Offset - self.Width / 2, position.Y.Offset - self.Height / 2)
@@ -31838,13 +31838,13 @@ function Movepad.startDrag(self: any, button: any, point: Vector2)
     self:paint(self:opacity())
 end
 
-function Movepad.moveDrag(self: any, button: any, point: Vector2)
-    local group: { any }? = button.Group
+function Movepad.moveDrag(self, button, point)
+    local group = button.Group
     local gui = self.Gui
     if not group or not gui then
         return
     end
-    local view: Vector2 = gui.AbsoluteSize
+    local view = gui.AbsoluteSize
     local maxX = view.X - self.Width
     local maxY = view.Y - self.Height
     local delta = point - button.Start
@@ -31862,7 +31862,7 @@ function Movepad.moveDrag(self: any, button: any, point: Vector2)
     end
 end
 
-function Movepad.track(self: any, button: any, point: Vector2)
+function Movepad.track(self, button, point)
     if button.Dragging then
         self:moveDrag(button, point)
         return
@@ -31872,15 +31872,15 @@ function Movepad.track(self: any, button: any, point: Vector2)
     end
 end
 
-function Movepad.finishDrag(self: any, button: any)
-    local group: { any }? = button.Group
+function Movepad.finishDrag(self, button)
+    local group = button.Group
     button.Group = nil
     button.Dragging = false
     local gui = self.Gui
     if not group or not gui then
         return
     end
-    local view: Vector2 = gui.AbsoluteSize
+    local view = gui.AbsoluteSize
     local freeX = math.max(view.X - self.Width, 0)
     local freeY = math.max(view.Y - self.Height, 0)
     for _, member in group do
@@ -31897,7 +31897,7 @@ function Movepad.finishDrag(self: any, button: any)
     end
 end
 
-function Movepad.destroy(self: any)
+function Movepad.destroy(self)
     for _, link in self.Links do
         pcall(link.Disconnect, link)
     end
@@ -31915,14 +31915,14 @@ function Movepad.destroy(self: any)
     end
 end
 
-function Movepad.build(self: any, list: { { string } }, scale: number)
+function Movepad.build(self, list, scale)
     local parent = holder()
     if not parent then
         return
     end
     local buttonWidth = math.floor(BUTTON_WIDTH * scale / 2) * 2
     local buttonHeight = math.floor(BUTTON_HEIGHT * scale / 2) * 2
-    local made, gui = pcall(function(): any
+    local made, gui = pcall(function()
         local screen = Instance.new("ScreenGui")
         screen.Name = NAME
         screen.ResetOnSpawn = false
@@ -31972,29 +31972,29 @@ function Movepad.build(self: any, list: { { string } }, scale: number)
             local button = {
                 Move = entry[2],
                 Object = object,
-                Input = nil :: any,
+                Input = nil,
                 Held = false,
                 HoldAt = 0,
                 Start = Vector2.zero,
                 Origin = Vector2.zero,
-                Pending = nil :: number?,
+                Pending = nil,
                 Dragging = false,
                 Lifted = false,
-                Group = nil :: any,
+                Group = nil,
                 Slot = SLOTS[entry[2]] or 0,
                 LX = STALE,
                 LY = STALE,
                 Shade = "",
             }
             table.insert(self.Buttons, button)
-            table.insert(self.Links, object.InputBegan:Connect(function(input: any)
+            table.insert(self.Links, object.InputBegan:Connect(function(input)
                 if pressed(input) and not button.Input then
                     self:press(button, input)
                 end
             end))
         end
     end
-    table.insert(self.Links, inputService.InputChanged:Connect(function(input: any)
+    table.insert(self.Links, inputService.InputChanged:Connect(function(input)
         if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then
             return
         end
@@ -32005,7 +32005,7 @@ function Movepad.build(self: any, list: { { string } }, scale: number)
             end
         end
     end))
-    table.insert(self.Links, inputService.InputEnded:Connect(function(input: any)
+    table.insert(self.Links, inputService.InputEnded:Connect(function(input)
         for _, button in self.Buttons do
             if button.Input and same(button.Input, input) then
                 if button.Dragging then
@@ -32018,9 +32018,9 @@ function Movepad.build(self: any, list: { { string } }, scale: number)
     self.Key = ""
 end
 
-function Movepad.paint(self: any, opacity: number)
+function Movepad.paint(self, opacity)
     for _, button in self.Buttons do
-        local lifted: boolean = button.Lifted
+        local lifted = button.Lifted
         local state = if lifted then "2" elseif button.Held then "1" else "0"
         local shade = state .. string.format("%.2f", opacity)
         if button.Shade ~= shade then
@@ -32041,17 +32041,17 @@ function Movepad.paint(self: any, opacity: number)
     end
 end
 
-function Movepad.place(self: any)
+function Movepad.place(self)
     local gui = self.Gui
     if not gui then
         return
     end
-    local view: Vector2 = gui.AbsoluteSize
+    local view = gui.AbsoluteSize
     local resized = view ~= self.View
     self.View = view
-    local width: number = self.Width
-    local height: number = self.Height
-    local gap: number = self.Gap
+    local width = self.Width
+    local height = self.Height
+    local gap = self.Gap
     local freeX = math.max(view.X - width, 0)
     local freeY = math.max(view.Y - height, 0)
     local gridWidth = COLUMNS * width + (COLUMNS - 1) * gap
@@ -32065,13 +32065,13 @@ function Movepad.place(self: any)
             if resized or fractionX ~= button.LX or fractionY ~= button.LY then
                 button.LX = fractionX
                 button.LY = fractionY
-                local left: number
-                local top: number
+                local left
+                local top
                 if fractionX >= 0 and fractionY >= 0 then
                     left = math.floor(math.min(fractionX, 1) * freeX + 0.5)
                     top = math.floor(math.min(fractionY, 1) * freeY + 0.5)
                 else
-                    local slot: number = button.Slot
+                    local slot = button.Slot
                     left = anchorX + (slot % COLUMNS) * (width + gap)
                     top = anchorY + math.floor(slot / COLUMNS) * (height + gap)
                 end
@@ -32083,7 +32083,7 @@ function Movepad.place(self: any)
     end
 end
 
-function Movepad.step(self: any, now: number)
+function Movepad.step(self, now)
     if self.Read("MovePad") ~= true then
         if self.Gui then
             self:destroy()
@@ -32095,7 +32095,7 @@ function Movepad.step(self: any, now: number)
     end
     local list = self:wanted()
     local scale = self:scale()
-    local ids: { string } = {}
+    local ids = {}
     for _, entry in list do
         table.insert(ids, entry[2])
     end
@@ -32114,7 +32114,7 @@ function Movepad.step(self: any, now: number)
     self:paint(self:opacity())
     local waiting = false
     for _, button in self.Buttons do
-        local pending: number? = button.Pending
+        local pending = button.Pending
         if pending and now - pending > PENDING then
             button.Pending = nil
         elseif pending then
@@ -32135,7 +32135,7 @@ function Movepad.step(self: any, now: number)
     end
 end
 
-function Movepad.shutdown(self: any)
+function Movepad.shutdown(self)
     self:destroy()
 end
 
@@ -32143,20 +32143,20 @@ return Movepad
 end
 modules["moves"] = function(...)
 
-local import: (string) -> any = ...
-local Config: typeof(require("./config")) = import("config")
-local Court: typeof(require("./court")) = import("court")
+local import = ...
+local Config = import("config")
+local Court = import("court")
 
 local Moves = {}
 Moves.__index = Moves
 
 local GAP = 0.18
 
-function Moves.new(read: (string) -> any): any
+function Moves.new(read)
     return setmetatable({ Read = read, Last = -math.huge }, Moves)
 end
 
-function Moves.play(self: any, move: string, pad: boolean?): boolean
+function Moves.play(self, move, pad)
     if pad ~= true and self.Read("MoveKeys") ~= true then
         return false
     end
@@ -32182,7 +32182,7 @@ function Moves.play(self: any, move: string, pad: boolean?): boolean
     return Court.send(remote, keys[if mine:GetAttribute("Hand") == "L" then "L" else "R"], sprint, Court.heading() or Vector3.zero)
 end
 
-function Moves.blocks(self: any, args: any): boolean
+function Moves.blocks(self, args)
     if self.Read("BlockDribbleKeys") ~= true or type(args) ~= "table" then
         return false
     end
@@ -32194,27 +32194,27 @@ return Moves
 end
 modules["player"] = function(...)
 
-local import: (string) -> any = ...
-local Court: typeof(require("./court")) = import("court")
-local Drive: typeof(require("./drive")) = import("drive")
+local import = ...
+local Court = import("court")
+local Drive = import("drive")
 
 local Player = {}
 Player.__index = Player
 
 local DEBOUNCES = { "Debounce", "DodgeDebounce", "BoxoutPushDebounce" }
 
-local FORMS: { (any) -> ...any } = {
-    function(_: any): ...any
+local FORMS = {
+    function(_)
         return true
     end,
-    function(_: any): ...any
+    function(_)
         return { Sprinting = true }
     end,
-    function(_: any): ...any
+    function(_)
         return { Sprint = true }
     end,
 }
-local RELEASES: { any } = { false, { Sprinting = false }, { Sprint = false } }
+local RELEASES = { false, { Sprinting = false }, { Sprint = false } }
 
 local GAME_CAP = 17
 local LIMIT = 27
@@ -32223,11 +32223,11 @@ local FREED_TIME = 2
 local STUN_WAIT = 0.4
 local WALK_CLEAR = 1
 
-local function sprinting(mine: any): boolean
+local function sprinting(mine)
     return mine.Parent ~= nil and mine:GetAttribute("Sprinting") == true
 end
 
-function Player.new(read: (string) -> any): any
+function Player.new(read)
     return setmetatable({
         Read = read,
         LastSprint = -math.huge,
@@ -32235,16 +32235,16 @@ function Player.new(read: (string) -> any): any
         Releases = 0,
         Pressed = false,
         WantSprint = 0,
-        Native = {} :: { [string]: number },
-        Watched = nil :: any,
-        Link = nil :: any,
-        Real = nil :: number?,
+        Native = {},
+        Watched = nil,
+        Link = nil,
+        Real = nil,
         RealAt = 0,
-        Sent = nil :: Vector3?,
+        Sent = nil,
     }, Player)
 end
 
-function Player.fill(self: any, mine: any)
+function Player.fill(self, mine)
     local value = mine:GetAttribute("Stamina")
     if type(value) ~= "number" or Court.HandsOff or Court.handsOff(mine) then
         return
@@ -32258,7 +32258,7 @@ function Player.fill(self: any, mine: any)
     end
 end
 
-function Player.step(self: any, now: number)
+function Player.step(self, now)
     local mine = Court.Mine
     if not mine then
         return
@@ -32331,7 +32331,7 @@ function Player.step(self: any, now: number)
     end
 end
 
-function Player.unwatch(self: any)
+function Player.unwatch(self)
     local link = self.Link
     if link then
         self.Link = nil
@@ -32341,7 +32341,7 @@ function Player.unwatch(self: any)
     self.Real = nil
 end
 
-function Player.watch(self: any, mine: any)
+function Player.watch(self, mine)
     if self.Watched == mine then
         return
     end
@@ -32364,7 +32364,7 @@ function Player.watch(self: any, mine: any)
     end)
 end
 
-function Player.physics(self: any)
+function Player.physics(self)
     local read = self.Read
     local custom = read("CustomSpeed") == true
     local infinite = read("InfStamina") == true
@@ -32383,7 +32383,7 @@ function Player.physics(self: any)
     if not part or not mover then
         return
     end
-    local velocity: Vector3 = mover.Velocity
+    local velocity = mover.Velocity
     local speed = velocity.Magnitude
     if speed < 1 or Drive.active() or Drive.since(os.clock()) < 0.15 then
         self.Ratio = 1
@@ -32398,12 +32398,12 @@ function Player.physics(self: any)
     local dt = math.clamp(now - (self.PhysicsAt or now), 0, 0.1)
     self.PhysicsAt = now
     local target = speed
-    local real: number? = self.Real
+    local real = self.Real
     local boost = 0
     if lock and real and now - self.RealAt < 3 then
         local running = mine:GetAttribute("Sprinting") == true or (infinite and Court.sprintHeld())
         local key = if running then "Sprint" else "Walk"
-        local native: { [string]: number } = self.Native
+        local native = self.Native
         local known = native[key]
         if real >= 85 then
             local base = mine:GetAttribute("WalkSpeed")
@@ -32416,7 +32416,7 @@ function Player.physics(self: any)
             boost = math.clamp(known * share - speed, 0, if infinite then 6 else 3.5)
         end
     end
-    local current: number = self.Boost or 0
+    local current = self.Boost or 0
     current += math.clamp(boost - current, -14 * dt, 7 * dt)
     self.Boost = current
     if current > 0.05 then
@@ -32426,7 +32426,7 @@ function Player.physics(self: any)
         local base = mine:GetAttribute("WalkSpeed")
         if type(base) == "number" and base > 1 then
             local want = (read("WalkSpeed") or 16) / math.min(base, GAME_CAP)
-            local ratio: number = self.Ratio or 1
+            local ratio = self.Ratio or 1
             ratio += math.clamp(want - ratio, -3 * dt, 1.6 * dt)
             self.Ratio = ratio
             target *= ratio
@@ -32440,14 +32440,14 @@ function Player.physics(self: any)
     self.Sent = scaled
 end
 
-local function released(args: any): any
-    local copy: any = table.clone(args)
+local function released(args)
+    local copy = table.clone(args)
     for index = 1, args.n or #args do
         local value = args[index]
         if type(value) == "boolean" then
             copy[index] = false
         elseif type(value) == "table" then
-            local inner: any = table.clone(value)
+            local inner = table.clone(value)
             for key, item in inner do
                 if type(item) == "boolean" then
                     inner[key] = false
@@ -32459,7 +32459,7 @@ local function released(args: any): any
     return copy
 end
 
-function Player.release(self: any, mine: any, now: number)
+function Player.release(self, mine, now)
     if mine:GetAttribute("Sprinting") ~= true or self.Releases >= 4 then
         self.Pressed = false
         self.Releases = 0
@@ -32488,7 +32488,7 @@ function Player.release(self: any, mine: any, now: number)
     end
 end
 
-function Player.sprint(self: any, mine: any, now: number)
+function Player.sprint(self, mine, now)
     if mine:GetAttribute("Sprinting") == true then
         return
     end
@@ -32511,7 +32511,7 @@ function Player.sprint(self: any, mine: any, now: number)
     Court.fire("Sprint", FORMS, sprinting, nil, mine)
 end
 
-function Player.shutdown(self: any)
+function Player.shutdown(self)
     self:unwatch()
     local mine = Court.mine()
     if mine and self.Pressed and not Court.sprintHeld() and mine:GetAttribute("Sprinting") == true then
@@ -32533,8 +32533,8 @@ return Player
 end
 modules["rimguard"] = function(...)
 
-local import: (string) -> any = ...
-local Court: typeof(require("./court")) = import("court")
+local import = ...
+local Court = import("court")
 
 local RimGuard = {}
 RimGuard.__index = RimGuard
@@ -32544,13 +32544,13 @@ local FRONT_MIN = 2.6
 local SLOPE = 0.4
 local DUNK_FRONT = 1.6
 local DUNK_RATE = 12
-local BUSY: { [string]: boolean } = { Shooting = true, Gathering = true, Dunking = true, ContactLayup = true, ClutchLayup = true, Layup = true, Dribbling = true }
+local BUSY = { Shooting = true, Gathering = true, Dunking = true, ContactLayup = true, ClutchLayup = true, Layup = true, Dribbling = true }
 
-function RimGuard.new(read: (string) -> any, autoGreen: any): any
+function RimGuard.new(read, autoGreen)
     return setmetatable({ Read = read, AutoGreen = autoGreen }, RimGuard)
 end
 
-function RimGuard.physics(self: any)
+function RimGuard.physics(self)
     if self.Read("RimFront") ~= true then
         return
     end
@@ -32571,7 +32571,7 @@ function RimGuard.physics(self: any)
     if not part or not mover then
         return
     end
-    local position: Vector3 = part.Position
+    local position = part.Position
     local distance, rim = Court.rimDistance(position)
     if not distance or not rim or distance > RANGE then
         return
@@ -32591,7 +32591,7 @@ function RimGuard.physics(self: any)
     end
     local sideX, sideZ = offsetX - front.X * ahead, offsetZ - front.Z * ahead
     local need = if dunking then DUNK_FRONT else math.max(FRONT_MIN, math.sqrt(sideX * sideX + sideZ * sideZ) * SLOPE)
-    local velocity: Vector3 = mover.Velocity
+    local velocity = mover.Velocity
     local closing = -(velocity.X * front.X + velocity.Z * front.Z)
     local limit = math.max((ahead - need) * (if dunking then DUNK_RATE else 6), 0)
     if closing > limit then
@@ -32603,10 +32603,10 @@ return RimGuard
 end
 modules["rings"] = function(...)
 
-local import: (string) -> any = ...
-local Court: typeof(require("./court")) = import("court")
-local Floor: typeof(require("./floor")) = import("floor")
-local AutoBlock: typeof(require("./autoblock")) = import("autoblock")
+local import = ...
+local Court = import("court")
+local Floor = import("floor")
+local AutoBlock = import("autoblock")
 
 local Rings = {}
 Rings.__index = Rings
@@ -32618,7 +32618,7 @@ local LINE_PIECE = 6
 local LINE_TOLERANCE = 0.05
 local DISC_ALPHA = 0.09
 local SOLID_LINE_ALPHA = 0.6
-local active: any = nil
+local active = nil
 local FILL_Z = 1
 local LEVEL_EVERY = 0.1
 local HOOPS_EVERY = 0.5
@@ -32644,32 +32644,32 @@ local SNAP_TRACE = math.cos(math.rad(2))
 local SNAP_COURT = math.cos(math.rad(10))
 local SNAP_GUESS = math.cos(math.rad(45))
 
-local circleX: { number } = table.create(SEGMENTS + 1)
-local circleZ: { number } = table.create(SEGMENTS + 1)
+local circleX = table.create(SEGMENTS + 1)
+local circleZ = table.create(SEGMENTS + 1)
 for index = 0, SEGMENTS do
     local angle = index / SEGMENTS * math.pi * 2
     circleX[index + 1] = math.cos(angle)
     circleZ[index + 1] = math.sin(angle)
 end
 
-local distinct: { any } = {}
+local distinct = {}
 
-function Rings.new(read: (string) -> any): any
-    return setmetatable({ Read = read, Radius = {} :: { [string]: number }, Last = os.clock() }, Rings)
+function Rings.new(read)
+    return setmetatable({ Read = read, Radius = {}, Last = os.clock() }, Rings)
 end
 
 local fast = false
-local slowProject: any = nil
+local slowProject = nil
 local camX, camY, camZ = 0, 0, 0
 local m00, m01, m02, m10, m11, m12, m20, m21, m22 = 1, 0, 0, 0, 1, 0, 0, 0, 1
 local focalX, focalY, middleX, middleY = 1, 1, 0, 0
 local viewW, viewH = 1e5, 1e5
 
-local function refPoint(lx: number, ly: number, lz: number): Vector3
+local function refPoint(lx, ly, lz)
     return Vector3.new(camX + m00 * lx + m01 * ly + m02 * lz, camY + m10 * lx + m11 * ly + m12 * lz, camZ + m20 * lx + m21 * ly + m22 * lz)
 end
 
-local function beginView(canvas: any): boolean
+local function beginView(canvas)
     fast = false
     slowProject = canvas.project
     if not slowProject then
@@ -32702,7 +32702,7 @@ local function beginView(canvas: any): boolean
     return true
 end
 
-local function screen(x: number, y: number, z: number): (number, number, boolean)
+local function screen(x, y, z)
     local sx, sy, depth = 0, 0, 0
     if fast then
         local dx, dy, dz = x - camX, y - camY, z - camZ
@@ -32724,14 +32724,14 @@ local function screen(x: number, y: number, z: number): (number, number, boolean
     return sx, sy, true
 end
 
-type Buffer = { X: { number }, Y: { number }, Ok: { boolean }, Count: number }
-local function buffer(): Buffer
+
+local function buffer()
     return { X = table.create(SEGMENTS + 1), Y = table.create(SEGMENTS + 1), Ok = table.create(SEGMENTS + 1), Count = 0 }
 end
 local nearBuf, farBuf = buffer(), buffer()
-local corners: { any } = table.create(SEGMENTS)
+local corners = table.create(SEGMENTS)
 
-local function projectPath(into: Buffer, path: { Vector3 })
+local function projectPath(into, path)
     local xs, ys, oks = into.X, into.Y, into.Ok
     local count = #path
     for index = 1, count do
@@ -32741,7 +32741,7 @@ local function projectPath(into: Buffer, path: { Vector3 })
     into.Count = count
 end
 
-local function projectCircle(into: Buffer, x: number, y: number, z: number, radius: number)
+local function projectCircle(into, x, y, z, radius)
     local xs, ys, oks = into.X, into.Y, into.Ok
     for index = 1, SEGMENTS + 1 do
         xs[index], ys[index], oks[index] = screen(x + circleX[index] * radius, y, z + circleZ[index] * radius)
@@ -32749,8 +32749,8 @@ local function projectCircle(into: Buffer, x: number, y: number, z: number, radi
     into.Count = SEGMENTS + 1
 end
 
-local names: { [string]: { [string]: string } } = {}
-local function named(base: string, part: string): string
+local names = {}
+local function named(base, part)
     local row = names[base]
     if not row then
         row = {}
@@ -32764,8 +32764,8 @@ local function named(base: string, part: string): string
     return key
 end
 
-local hoopTags: { string } = {}
-local function hoopTag(index: number): string
+local hoopTags = {}
+local function hoopTag(index)
     local tag = hoopTags[index]
     if not tag then
         tag = "pb:hoop" .. index
@@ -32774,7 +32774,7 @@ local function hoopTag(index: number): string
     return tag
 end
 
-local function enter(canvas: any, key: string?, z: number?)
+local function enter(canvas, key, z)
     local scope, layer = canvas.scope, canvas.layer
     if scope then
         scope(key)
@@ -32784,22 +32784,22 @@ local function enter(canvas: any, key: string?, z: number?)
     end
 end
 
-local function beyond(ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number): boolean
+local function beyond(ax, ay, bx, by, cx, cy, dx, dy)
     return (ax < 0 and bx < 0 and cx < 0 and dx < 0)
         or (ay < 0 and by < 0 and cy < 0 and dy < 0)
         or (ax > viewW and bx > viewW and cx > viewW and dx > viewW)
         or (ay > viewH and by > viewH and cy > viewH and dy > viewH)
 end
 
-local function fillBand(canvas: any, near: Buffer, far: Buffer, key: string, color: Color3, alpha: number)
+local function fillBand(canvas, near, far, key, color, alpha)
     local quad = canvas.filledQuad
     if not quad then
         return
     end
     enter(canvas, key, FILL_Z)
     local nx, ny, nok, fx, fy, fok = near.X, near.Y, near.Ok, far.X, far.Y, far.Ok
-    local lastNear: Vector2? = nil
-    local lastFar: Vector2? = nil
+    local lastNear = nil
+    local lastFar = nil
     local previous = 0
     for index = 1, math.min(near.Count, far.Count) do
         if not (nok[index] and fok[index]) then
@@ -32822,11 +32822,11 @@ local function fillBand(canvas: any, near: Buffer, far: Buffer, key: string, col
     end
 end
 
-local function mirror(index: number): number
+local function mirror(index)
     return (SEGMENTS + 1 - index) % SEGMENTS + 1
 end
 
-local function fillSlices(canvas: any, edge: Buffer, key: string, color: Color3, alpha: number)
+local function fillSlices(canvas, edge, key, color, alpha)
     local quad, triangle = canvas.filledQuad, canvas.filledTriangle
     if not quad then
         return
@@ -32858,7 +32858,7 @@ local function fillSlices(canvas: any, edge: Buffer, key: string, color: Color3,
     end
 end
 
-local function ring(canvas: any, key: string, x: number, y: number, z: number, radius: number, color: Color3)
+local function ring(canvas, key, x, y, z, radius, color)
     if active then
         active:ring(key, x, y, z, radius, color, DISC_ALPHA * 1.6, SOLID_LINE_ALPHA)
         return
@@ -32867,7 +32867,7 @@ local function ring(canvas: any, key: string, x: number, y: number, z: number, r
     fillSlices(canvas, farBuf, named(key, "disc"), color, DISC_ALPHA)
 end
 
-local function arc(list: { Vector3 }, center: Vector3, front: Vector3, radius: number, y: number): { Vector3 }
+local function arc(list, center, front, radius, y)
     local fx, fz = front.X, front.Z
     for index = 0, ARC_PIECES do
         local angle = (index / ARC_PIECES - 0.5) * math.pi
@@ -32878,21 +32878,21 @@ local function arc(list: { Vector3 }, center: Vector3, front: Vector3, radius: n
     return list
 end
 
-local function band(canvas: any, key: string, near: { Vector3 }, far: { Vector3 }, color: Color3, alpha: number)
+local function band(canvas, key, near, far, color, alpha)
     projectPath(nearBuf, near)
     projectPath(farBuf, far)
     fillBand(canvas, nearBuf, farBuf, named(key, "fill"), color, alpha)
 end
 
-type Strip = { Near: { Vector3 }, Far: { Vector3 } }
-local strips: { [any]: Strip } = setmetatable({}, { __mode = "k" }) :: any
-local function stripOf(run: { Vector3 }, rimPos: Vector3): Strip
+
+local strips = setmetatable({}, { __mode = "k" })
+local function stripOf(run, rimPos)
     local kept = strips[run]
     if kept then
         return kept
     end
     local count = #run
-    local near: { Vector3 } = { run[1] }
+    local near = { run[1] }
     local from = 1
     while from < count do
         local reach = from + 1
@@ -32922,7 +32922,7 @@ local function stripOf(run: { Vector3 }, rimPos: Vector3): Strip
         table.insert(near, run[reach])
         from = reach
     end
-    local far: { Vector3 } = table.create(#near)
+    local far = table.create(#near)
     for index, point in near do
         local ox, oz = point.X - rimPos.X, point.Z - rimPos.Z
         local length = math.max(math.sqrt(ox * ox + oz * oz), 0.001)
@@ -32939,11 +32939,11 @@ floorParams.RespectCanCollide = true
 floorParams.FilterType = Enum.RaycastFilterType.Exclude
 local nextIgnore = 0
 
-local function floorBelow(x: number, top: number, z: number, depth: number): number?
+local function floorBelow(x, top, z, depth)
     local now = os.clock()
     if now >= nextIgnore then
         nextIgnore = now + 1
-        local ignore: { any } = {}
+        local ignore = {}
         for _, name in { "Characters", "Basketballs", "InvisCharacter" } do
             local folder = workspace:FindFirstChild(name)
             if folder then
@@ -32960,13 +32960,13 @@ local function floorBelow(x: number, top: number, z: number, depth: number): num
     return if hit then hit.Position.Y else nil
 end
 
-local levelY: number? = nil
+local levelY = nil
 local nextLevel = 0
 
-local function level(root: any): number
+local function level(root)
     local now = os.clock()
     if levelY and now < nextLevel then
-        return levelY :: number
+        return levelY
     end
     nextLevel = now + LEVEL_EVERY
     local position = root.Position
@@ -32976,18 +32976,18 @@ local function level(root: any): number
     elseif not levelY then
         levelY = position.Y - 2.8
     end
-    return levelY :: number
+    return levelY
 end
 
-local function smoothWeight(x: number): number
+local function smoothWeight(x)
     local t = math.clamp(x, 0, 1)
     return t * t * (3 - 2 * t)
 end
 
-local function axesOf(parts: { any }): { number }
-    local list: { number } = {}
+local function axesOf(parts)
+    local list = {}
     for _, part in parts do
-        local ok, frame = pcall(function(): any
+        local ok, frame = pcall(function()
             return part.CFrame
         end)
         if ok and frame then
@@ -33003,7 +33003,7 @@ local function axesOf(parts: { any }): { number }
     return list
 end
 
-local function snap(x: number, z: number, axes: { number }, limit: number): (number, number)
+local function snap(x, z, axes, limit)
     local bestX, bestZ, best = x, z, limit
     for index = 1, #axes, 2 do
         local ax, az = axes[index], axes[index + 1]
@@ -33017,7 +33017,7 @@ local function snap(x: number, z: number, axes: { number }, limit: number): (num
     return bestX, bestZ
 end
 
-local function frontFrom(ox: { [number]: number }, oz: { [number]: number }, axes: { number }): (number?, number?)
+local function frontFrom(ox, oz, axes)
     local sx, sz = 0, 0
     for index = 1, RAYS do
         local x = ox[index]
@@ -33033,7 +33033,7 @@ local function frontFrom(ox: { [number]: number }, oz: { [number]: number }, axe
     return snap(sx / length, sz / length, axes, SNAP_TRACE)
 end
 
-local function median(list: { number }): number?
+local function median(list)
     local count = #list
     if count == 0 then
         return nil
@@ -33045,10 +33045,10 @@ local function median(list: { number }): number?
     return (list[count // 2] + list[count // 2 + 1]) / 2
 end
 
-local function fitLine(ox: { [number]: number }, oz: { [number]: number }, depth: { [number]: number }, fx: number, fz: number): ({ number }?, { number }?)
+local function fitLine(ox, oz, depth, fx, fz)
     local sx, sz = -fz, fx
-    local ahead: { [number]: number } = {}
-    local across: { [number]: number } = {}
+    local ahead = {}
+    local across = {}
     local total = 0
     for index = 1, RAYS do
         local x = ox[index]
@@ -33062,13 +33062,13 @@ local function fitLine(ox: { [number]: number }, oz: { [number]: number }, depth
     if total < 40 then
         return nil, nil
     end
-    local function angleOf(a: number, b: number): number
+    local function angleOf(a, b)
         return math.deg(math.atan2(math.abs(b), a))
     end
-    local function corners(ca: number, cb: number): (number?, { number })
-        local left: { number } = {}
-        local right: { number } = {}
-        local thick: { number } = {}
+    local function corners(ca, cb)
+        local left = {}
+        local right = {}
+        local thick = {}
         for index = 1, RAYS do
             local a = ahead[index]
             if a then
@@ -33082,7 +33082,7 @@ local function fitLine(ox: { [number]: number }, oz: { [number]: number }, depth
                 end
             end
         end
-        local function straight(list: { number }): number?
+        local function straight(list)
             local middle = median(list)
             if not middle then
                 return nil
@@ -33100,7 +33100,7 @@ local function fitLine(ox: { [number]: number }, oz: { [number]: number }, depth
         return c, thick
     end
     local corner = corners(0, 0)
-    local round: { [number]: number } = {}
+    local round = {}
     for index = 1, RAYS do
         local a = ahead[index]
         if a then
@@ -33110,7 +33110,7 @@ local function fitLine(ox: { [number]: number }, oz: { [number]: number }, depth
             end
         end
     end
-    local tips: { number } = {}
+    local tips = {}
     for index = 1, RAYS do
         local away = round[index]
         if away then
@@ -33172,7 +33172,7 @@ local function fitLine(ox: { [number]: number }, oz: { [number]: number }, depth
     if radius < 4 then
         return nil, nil
     end
-    local roundThick: { number } = {}
+    local roundThick = {}
     for _, index in tips do
         if depth[index] then
             table.insert(roundThick, depth[index])
@@ -33182,7 +33182,7 @@ local function fitLine(ox: { [number]: number }, oz: { [number]: number }, depth
     local roundHalf = math.min(median(roundThick) or 0, 3) / 2
     local sideHalf = math.min(median(sideThick) or 0, 3) / 2
     local widest = 0
-    local ends: { number } = {}
+    local ends = {}
     local endAngle = 0
     for _, sign in { -1, 1 } do
         local first, second = math.huge, math.huge
@@ -33206,7 +33206,7 @@ local function fitLine(ox: { [number]: number }, oz: { [number]: number }, depth
             table.insert(ends, if second < math.huge then first - math.min(second - first, 1) / 2 else first)
         end
     end
-    local baseline: number? = nil
+    local baseline = nil
     if #ends > 0 then
         baseline = (ends[1] + (ends[2] or ends[1])) / 2
     end
@@ -33231,14 +33231,14 @@ local function fitLine(ox: { [number]: number }, oz: { [number]: number }, depth
         return nil, nil
     end
     local r = radius + roundHalf
-    local listA: { number } = {}
-    local listB: { number } = {}
-    local function put(a: number, b: number)
+    local listA = {}
+    local listB = {}
+    local function put(a, b)
         table.insert(listA, ca + a)
         table.insert(listB, cb + b)
     end
     local reach = math.rad(math.min(widest, 90))
-    local c: number? = nil
+    local c = nil
     if side and baseline then
         c = side + sideHalf
         if side >= radius - 0.3 then
@@ -33250,10 +33250,10 @@ local function fitLine(ox: { [number]: number }, oz: { [number]: number }, depth
         turn = if c < r then math.asin(c / r) else math.pi / 2
         joint = if c < r then math.sqrt(r * r - c * c) else 0
     end
-    local straight = c ~= nil and (baseline :: number) < joint - 0.25
+    local straight = c ~= nil and (baseline) < joint - 0.25
     if straight then
         for step = 0, 7 do
-            put(baseline :: number + (joint - (baseline :: number)) * step / 8, -(c :: number))
+            put(baseline + (joint - (baseline)) * step / 8, -(c))
         end
     end
     local count = math.max(16, math.floor(ARC_SEGMENTS * turn / (math.pi / 2) + 0.5))
@@ -33263,13 +33263,13 @@ local function fitLine(ox: { [number]: number }, oz: { [number]: number }, depth
     end
     if straight then
         for step = 1, 8 do
-            put(joint + ((baseline :: number) - joint) * step / 8, c :: number)
+            put(joint + ((baseline) - joint) * step / 8, c)
         end
     end
     return listA, listB
 end
 
-local function rawLine(ox: { [number]: number }, oz: { [number]: number }, origin: Vector3, y: number): { { Vector3 } }
+local function rawLine(ox, oz, origin, y)
     local radius = 0
     for index = 1, RAYS do
         local x = ox[index]
@@ -33277,10 +33277,10 @@ local function rawLine(ox: { [number]: number }, oz: { [number]: number }, origi
             radius = math.max(radius, math.sqrt(x * x + oz[index] ^ 2))
         end
     end
-    local runs: { { Vector3 } } = {}
-    local run: { Vector3 }? = nil
-    local first: Vector3? = nil
-    local last: Vector3? = nil
+    local runs = {}
+    local run = nil
+    local first = nil
+    local last = nil
     for index = 1, RAYS do
         local x = ox[index]
         if x then
@@ -33294,7 +33294,7 @@ local function rawLine(ox: { [number]: number }, oz: { [number]: number }, origi
             if run and last and (point - last).Magnitude > 12 then
                 run = nil
             end
-            local open: { Vector3 } = run or {}
+            local open = run or {}
             if not run then
                 run = open
                 table.insert(runs, open)
@@ -33310,20 +33310,20 @@ local function rawLine(ox: { [number]: number }, oz: { [number]: number }, origi
         end
     end
     if run and first and last and (first - last).Magnitude <= 12 then
-        table.insert(run :: { Vector3 }, first)
+        table.insert(run, first)
     end
     return runs
 end
 
-type Survey = { Runs: { { Vector3 } }, Front: Vector3?, Fitted: boolean, Floor: number? }
 
-local function survey(rim: any, folder: any, fallbackY: number): Survey?
+
+local function survey(rim, folder, fallbackY)
     local params = RaycastParams.new()
     params.FilterType = Enum.RaycastFilterType.Include
     params.FilterDescendantsInstances = { folder }
     local origin = rim.Position
-    local hits: { [number]: any } = {}
-    local counts: { [any]: number } = {}
+    local hits = {}
+    local counts = {}
     for index = 1, RAYS do
         local angle = (index - 1) / RAYS * math.pi * 2
         local hit = workspace:Raycast(origin, Vector3.new(math.cos(angle), 0, math.sin(angle)) * REACH, params)
@@ -33332,7 +33332,7 @@ local function survey(rim: any, folder: any, fallbackY: number): Survey?
             counts[hit.Instance] = (counts[hit.Instance] or 0) + 1
         end
     end
-    local wall: any = nil
+    local wall = nil
     local most = 0
     for part, count in counts do
         if count > most then
@@ -33348,9 +33348,9 @@ local function survey(rim: any, folder: any, fallbackY: number): Survey?
             furthest = math.max(furthest, hit.Distance)
         end
     end
-    local ox: { [number]: number } = {}
-    local oz: { [number]: number } = {}
-    local depth: { [number]: number } = {}
+    local ox = {}
+    local oz = {}
+    local depth = {}
     for index = 1, RAYS do
         local hit = hits[index]
         if hit and hit.Distance <= furthest + 2 then
@@ -33370,7 +33370,7 @@ local function survey(rim: any, folder: any, fallbackY: number): Survey?
     end
     local fx, fz = frontFrom(ox, oz, axesOf({ wall, rim }))
     local front = if fx and fz then Vector3.new(fx, 0, fz) else nil
-    local floor: number? = nil
+    local floor = nil
     if front then
         local spot = origin + front * 6
         local found = floorBelow(spot.X, origin.Y, spot.Z, 30)
@@ -33385,7 +33385,7 @@ local function survey(rim: any, folder: any, fallbackY: number): Survey?
     end
     if listA and listB and front then
         local side = Vector3.new(-front.Z, 0, front.X)
-        local path: { Vector3 } = table.create(#listA)
+        local path = table.create(#listA)
         for index, a in listA do
             local offset = front * a + side * listB[index]
             path[index] = Vector3.new(origin.X + offset.X, y, origin.Z + offset.Z)
@@ -33395,15 +33395,15 @@ local function survey(rim: any, folder: any, fallbackY: number): Survey?
     return { Runs = rawLine(ox, oz, origin, y), Front = front, Fitted = false, Floor = floor }
 end
 
-local surveys: { [any]: Survey } = setmetatable({}, { __mode = "k" }) :: any
-local nextSurvey: { [any]: number } = setmetatable({}, { __mode = "k" }) :: any
-local surveyWait: { [any]: number } = setmetatable({}, { __mode = "k" }) :: any
+local surveys = setmetatable({}, { __mode = "k" })
+local nextSurvey = setmetatable({}, { __mode = "k" })
+local surveyWait = setmetatable({}, { __mode = "k" })
 
-local zoneFolder: any = nil
+local zoneFolder = nil
 local nextZoneScan = 0
 local nextDeepScan = 0
 
-local function zones(): any?
+local function zones()
     if zoneFolder and zoneFolder:IsDescendantOf(workspace) then
         return zoneFolder
     end
@@ -33423,7 +33423,7 @@ local function zones(): any?
     return zoneFolder
 end
 
-local function surveyOf(rim: any, fallbackY: number): Survey?
+local function surveyOf(rim, fallbackY)
     local known = surveys[rim]
     if known then
         return known
@@ -33449,7 +33449,7 @@ local function surveyOf(rim: any, fallbackY: number): Survey?
 end
 
 local nextHoops = 0
-local function hoops(): { any }
+local function hoops()
     local now = os.clock()
     if now < nextHoops then
         return distinct
@@ -33476,15 +33476,15 @@ local function hoops(): { any }
     return distinct
 end
 
-local chosen: { [any]: Vector3 } = setmetatable({}, { __mode = "k" }) :: any
-local chosenBy: { [any]: any } = setmetatable({}, { __mode = "k" }) :: any
-local function frontOf(rim: any, root: any, surveyed: Survey?): Vector3?
-    local source: any = surveyed or false
+local chosen = setmetatable({}, { __mode = "k" })
+local chosenBy = setmetatable({}, { __mode = "k" })
+local function frontOf(rim, root, surveyed)
+    local source = surveyed or false
     local kept = chosen[rim]
     if kept and chosenBy[rim] == source then
         return kept
     end
-    local found: Vector3? = nil
+    local found = nil
     if surveyed and surveyed.Fitted then
         found = surveyed.Front
     end
@@ -33509,14 +33509,14 @@ local function frontOf(rim: any, root: any, surveyed: Survey?): Vector3?
         local x, z = snap(unit.X, unit.Z, axesOf({ rim }), SNAP_GUESS)
         found = Vector3.new(x, 0, z)
     end
-    chosen[rim] = found :: Vector3
+    chosen[rim] = found
     chosenBy[rim] = source
     return found
 end
 
-local rimFloor: { [any]: number } = setmetatable({}, { __mode = "k" }) :: any
-local nextRimFloor: { [any]: number } = setmetatable({}, { __mode = "k" }) :: any
-local function floorAt(rim: any, front: Vector3, surveyed: Survey?, fallback: number): number
+local rimFloor = setmetatable({}, { __mode = "k" })
+local nextRimFloor = setmetatable({}, { __mode = "k" })
+local function floorAt(rim, front, surveyed, fallback)
     if surveyed and surveyed.Floor then
         return surveyed.Floor
     end
@@ -33538,14 +33538,14 @@ local function floorAt(rim: any, front: Vector3, surveyed: Survey?, fallback: nu
     return fallback
 end
 
-type Shapes = { Front: Vector3, Y: number, StandIn: { Vector3 }, StandOut: { Vector3 }, DriveIn: { Vector3 }, DriveOut: { Vector3 }, Shot: { Vector3 }, ShotIn: { Vector3 }, ShotRadius: number }
-local shapes: { [any]: Shapes } = setmetatable({}, { __mode = "k" }) :: any
-local function shapesOf(rim: any, front: Vector3, y: number): Shapes
+
+local shapes = setmetatable({}, { __mode = "k" })
+local function shapesOf(rim, front, y)
     local kept = shapes[rim]
     if kept and kept.Front == front and math.abs(kept.Y - y) < 0.01 then
         return kept
     end
-    local made: Shapes = kept or {
+    local made = kept or {
         Front = front,
         Y = y,
         StandIn = table.create(ARC_PIECES + 1),
@@ -33566,13 +33566,13 @@ local function shapesOf(rim: any, front: Vector3, y: number): Shapes
     return made
 end
 
-function Rings.tint(self: any, flag: string, fallback: Color3): Color3
-    local color: any = self.Read(flag)
+function Rings.tint(self, flag, fallback)
+    local color = self.Read(flag)
     local kind = typeof(color)
     return if kind == "Color3" then color else fallback
 end
 
-function Rings.radius(self: any, key: string, goal: number, dt: number): number
+function Rings.radius(self, key, goal, dt)
     local current = self.Radius[key]
     if not current then
         current = goal
@@ -33586,7 +33586,7 @@ function Rings.radius(self: any, key: string, goal: number, dt: number): number
     return current
 end
 
-function Rings.draw(self: any, canvas: any)
+function Rings.draw(self, canvas)
     local now = os.clock()
     local dt = math.clamp(now - self.Last, 0, 0.1)
     self.Last = now
@@ -33640,7 +33640,7 @@ function Rings.draw(self: any, canvas: any)
     end
 end
 
-function Rings.clear(self: any)
+function Rings.clear(self)
     local solid = self.Floor
     if solid then
         solid:clear()
@@ -33648,7 +33648,7 @@ function Rings.clear(self: any)
     self.Floor = nil
 end
 
-function Rings.paint(self: any, canvas: any, root: any, read: (string) -> any, dt: number, viz: boolean, shot: boolean, line: boolean, dunk: boolean)
+function Rings.paint(self, canvas, root, read, dt, viz, shot, line, dunk)
     local position = root.Position
     local floor = level(root)
     if line or dunk or shot then
@@ -33721,8 +33721,8 @@ return Rings
 end
 modules["servers"] = function(...)
 
-local import: (string) -> any = ...
-local Env: typeof(require("./env")) = import("env")
+local import = ...
+local Env = import("env")
 
 local httpService = game:GetService("HttpService")
 local teleportService = game:GetService("TeleportService")
@@ -33737,16 +33737,16 @@ local Servers = {}
 
 local busy = false
 
-local function fetch(url: string): (number, string?)
-    local send: any = request or http_request
+local function fetch(url)
+    local send = request or http_request
     if type(send) == "function" then
         local ok, response = pcall(send, { Url = url, Method = "GET" })
         if ok and type(response) == "table" then
             return tonumber(response.StatusCode) or 0, response.Body
         end
     end
-    local ok, body = pcall(function(): string
-        return (game :: any):HttpGet(url)
+    local ok, body = pcall(function()
+        return (game):HttpGet(url)
     end)
     if ok then
         return 200, body
@@ -33754,9 +33754,9 @@ local function fetch(url: string): (number, string?)
     return 0, nil
 end
 
-local function visited(): { [string]: number }
+local function visited()
     local ok, saved = pcall(Env.readJson, FILE)
-    local out: { [string]: number } = {}
+    local out = {}
     if ok and type(saved) == "table" then
         local now = os.time()
         for id, at in saved do
@@ -33768,7 +33768,7 @@ local function visited(): { [string]: number }
     return out
 end
 
-local function run(notify: (string) -> ())
+local function run(notify)
     if #players:GetPlayers() <= 1 then
         notify("You are already alone in this server")
         return
@@ -33779,10 +33779,10 @@ local function run(notify: (string) -> ())
         notify("Roblox is limiting server lookups, try again in a minute")
         return
     end
-    local data: any = nil
+    local data = nil
     if status == 200 and body then
-        local ok, decoded = pcall(function(): any
-            return httpService:JSONDecode(body :: string)
+        local ok, decoded = pcall(function()
+            return httpService:JSONDecode(body)
         end)
         data = if ok then decoded else nil
     end
@@ -33791,7 +33791,7 @@ local function run(notify: (string) -> ())
         return
     end
     local seen = visited()
-    local found: { any } = {}
+    local found = {}
     for _, entry in data.data do
         if type(entry) == "table" and type(entry.id) == "string" and type(entry.playing) == "number" and entry.id ~= game.JobId and not seen[entry.id] then
             table.insert(found, entry)
@@ -33801,7 +33801,7 @@ local function run(notify: (string) -> ())
         notify("No other public server was found here")
         return
     end
-    table.sort(found, function(a: any, b: any): boolean
+    table.sort(found, function(a, b)
         return a.playing < b.playing
     end)
     if found[1].playing >= #players:GetPlayers() then
@@ -33815,7 +33815,7 @@ local function run(notify: (string) -> ())
         pcall(Env.writeJson, FILE, seen)
         notify("Joining a server with " .. tostring(entry.playing) .. (if entry.playing == 1 then " player" else " players"))
         local failed = false
-        local link = teleportService.TeleportInitFailed:Connect(function(who: Player)
+        local link = teleportService.TeleportInitFailed:Connect(function(who)
             if who == players.LocalPlayer then
                 failed = true
             end
@@ -33836,7 +33836,7 @@ local function run(notify: (string) -> ())
     notify("Could not join a dead server, try again")
 end
 
-function Servers.join(notify: (string) -> ())
+function Servers.join(notify)
     if busy then
         return
     end
@@ -33853,15 +33853,15 @@ return Servers
 end
 modules["stats"] = function(...)
 
-local import: (string) -> any = ...
-local Aero: typeof(require("./aero")) = import("aero")
+local import = ...
+local Aero = import("aero")
 
 local Stats = {}
 Stats.__index = Stats
 
-type Map = { [string]: any }
 
-local players: any = game:GetService("Players")
+
+local players = game:GetService("Players")
 
 local MAX = 99
 local EVERY = 0.25
@@ -33871,17 +33871,17 @@ local FIELDS = {
     { Flag = "MaxLateral", Group = "Defense", Stat = "LateralSpeed" },
 }
 
-function Stats.new(read: (string) -> any): any
+function Stats.new(read)
     return setmetatable({
         Read = read,
-        Saved = {} :: { [string]: Map },
-        Controller = nil :: any,
+        Saved = {},
+        Controller = nil,
         At = -math.huge,
     }, Stats)
 end
 
-function Stats.controller(self: any): any
-    local controller: any = self.Controller
+function Stats.controller(self)
+    local controller = self.Controller
     if type(controller) == "table" then
         return controller
     end
@@ -33901,38 +33901,38 @@ function Stats.controller(self: any): any
     return nil
 end
 
-function Stats.attributes(self: any): Map?
+function Stats.attributes(self)
     local controller = self:controller()
     if not controller then
         return nil
     end
-    local data: any = controller.SlotData
-    local attributes: any = if type(data) == "table" then data.Attributes else nil
+    local data = controller.SlotData
+    local attributes = if type(data) == "table" then data.Attributes else nil
     return if type(attributes) == "table" then attributes else nil
 end
 
-function Stats.restore(self: any, field: Map)
-    local saved: Map? = self.Saved[field.Flag]
+function Stats.restore(self, field)
+    local saved = self.Saved[field.Flag]
     if not saved then
         return
     end
     self.Saved[field.Flag] = nil
-    local group: any = saved.Group
+    local group = saved.Group
     if type(group) == "table" and group[field.Stat] == MAX then
         group[field.Stat] = saved.Value
     end
 end
 
-function Stats.apply(self: any, field: Map, attributes: Map)
-    local group: any = attributes[field.Group]
+function Stats.apply(self, field, attributes)
+    local group = attributes[field.Group]
     if type(group) ~= "table" then
         return
     end
-    local current: any = group[field.Stat]
+    local current = group[field.Stat]
     if type(current) ~= "number" then
         return
     end
-    local saved: Map? = self.Saved[field.Flag]
+    local saved = self.Saved[field.Flag]
     if saved and saved.Group ~= group then
         self:restore(field)
         saved = nil
@@ -33947,7 +33947,7 @@ function Stats.apply(self: any, field: Map, attributes: Map)
     end
 end
 
-function Stats.step(self: any, now: number)
+function Stats.step(self, now)
     if now - self.At < EVERY then
         return
     end
@@ -33964,7 +33964,7 @@ function Stats.step(self: any, now: number)
     end
 end
 
-function Stats.shutdown(self: any)
+function Stats.shutdown(self)
     for _, field in FIELDS do
         self:restore(field)
     end
