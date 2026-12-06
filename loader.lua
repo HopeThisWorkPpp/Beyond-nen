@@ -184,6 +184,12 @@ local DISCORD  = "https://discord.gg/8nsm67njG"
 local PREMIUM_API       = "https://phmyoevpgzcgbwuvvtok.supabase.co/functions/v1/premium-key-check"
 local REPO     = "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/"
 
+-- games.json "script" can be a path in this repo or a full URL (a script hosted in another repo)
+local function scriptUrl(path)
+	if path:find("^https?://") then return path end
+	return REPO .. path
+end
+
 local function isFn(x) return type(x) == "function" end
 
 local function httpGet(url)
@@ -306,7 +312,7 @@ local function checkPremium(key)
 	-- Valid key: load the game script from the repo (games.json "script" path).
 	-- Premium scripts live in the public repo; the key check above gates the loader.
 	if gameEntry and type(gameEntry.script) == "string" then
-		local src = httpGet(REPO .. gameEntry.script .. "?t=" .. tostring(math.floor(os.time() / 60))) or httpGet(REPO .. gameEntry.script)
+		local src = httpGet(scriptUrl(gameEntry.script) .. "?t=" .. tostring(math.floor(os.time() / 60))) or httpGet(scriptUrl(gameEntry.script))
 		if type(src) == "string" and #src > 0 and not src:find("^404") then
 			gameScript = src
 		elseif gameEntry.premium then
@@ -346,7 +352,7 @@ local function checkKey(key)
 		end
 		-- Free game the key server doesn't know yet: load it from games.json / the repo.
 		if gameEntry and not gameEntry.premium and type(gameEntry.script) == "string" then
-			local src = httpGet(REPO .. gameEntry.script .. "?t=" .. tostring(math.floor(os.time() / 60))) or httpGet(REPO .. gameEntry.script)
+			local src = httpGet(scriptUrl(gameEntry.script) .. "?t=" .. tostring(math.floor(os.time() / 60))) or httpGet(scriptUrl(gameEntry.script))
 			if type(src) == "string" and #src > 0 and not src:find("^404") then
 				gameScript = src
 				return true, "Key valid (" .. tostring(data.tier or "free") .. "). Loading " .. tostring(gameEntry.name) .. "..."

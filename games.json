@@ -3,7 +3,7 @@
     {
       "name": "Beyond Nen",
       "place_id": 6016716328,
-      "script": "games/BeyondNen.lua",
+      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/Beyond",
       "premium": false,
       "status": "online",
       "updated": "2026-12-05",
