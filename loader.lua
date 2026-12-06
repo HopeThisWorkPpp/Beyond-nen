@@ -2,7 +2,7 @@
 -- Usage: loadstring(game:HttpGet("https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/loader.lua"))()
 -- Flow: key screen -> server checks key + device -> server returns the game script if the game is supported -> run it.
 --
--- Premium games load from the premium API (session_token -> get-premium-script).
+-- Premium games: premium-key-check validates the key, then the script loads from this repo.
 -- Free keys: the device id is sent only in POST bodies. The Get Key link holds a
 -- one-time ticket from POST /start, never the device id.
 --
@@ -182,7 +182,6 @@ local GETKEY   = "https://key.robloxscriptvault.org/getkey"
 local HUB_URL  = "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/ZentynalHub.lua"
 local DISCORD  = "https://discord.gg/8nsm67njG"
 local PREMIUM_API       = "https://phmyoevpgzcgbwuvvtok.supabase.co/functions/v1/premium-key-check"
-local PREMIUM_SCRIPT_API = "https://phmyoevpgzcgbwuvvtok.supabase.co/functions/v1/get-premium-script"
 local REPO     = "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/"
 
 local function isFn(x) return type(x) == "function" end
@@ -304,36 +303,16 @@ local function checkPremium(key)
 	accepted = true
 	info = { ok = true, tier = "premium", expires_at = data.expires_at, game = gameEntry and gameEntry.name }
 
-	if data.session_token then
-		local scriptBody, scriptStatus = httpPostJson(PREMIUM_SCRIPT_API, { session_token = data.session_token })
-		if scriptBody and scriptStatus == 200 then
-			gameScript = scriptBody
-		else
-			local code = type(scriptBody) == "string" and scriptBody:match('"error"%s*:%s*"([%w_]+)"') or nil
-			premiumLocked = true
-			if code == "unsupported_game" then
-				premiumMsg = nil
-			else
-				premiumTransient = true
-				premiumMsg = "Couldn't load the script (" .. tostring(code or ("http_" .. tostring(scriptStatus))) .. "). Re-run the loader to retry."
-			end
-		end
-	elseif gameEntry and gameEntry.premium then
-		-- Key is valid but the server gave no session: show a retry message, not "unsupported".
-		premiumLocked = true
-		premiumTransient = true
-		premiumMsg = "Couldn't start a premium session. Re-run the loader to retry."
-	end
-
-	-- Premium key on a FREE game: the premium server only knows premium games,
-	-- so load the free game's script straight from games.json / the repo.
-	if not gameScript and gameEntry and not gameEntry.premium and type(gameEntry.script) == "string" then
+	-- Valid key: load the game script from the repo (games.json "script" path).
+	-- Premium scripts live in the public repo; the key check above gates the loader.
+	if gameEntry and type(gameEntry.script) == "string" then
 		local src = httpGet(REPO .. gameEntry.script .. "?t=" .. tostring(math.floor(os.time() / 60))) or httpGet(REPO .. gameEntry.script)
-		if src and #src > 0 then
+		if type(src) == "string" and #src > 0 and not src:find("^404") then
 			gameScript = src
-			premiumLocked = false
-			premiumTransient = false
-			premiumMsg = nil
+		elseif gameEntry.premium then
+			premiumLocked = true
+			premiumTransient = true
+			premiumMsg = "Couldn't download the script. Re-run the loader to retry."
 		end
 	end
 
