@@ -23295,7 +23295,7 @@ Changelog.HISTORY = {
             },
         },
     },
-} :: { { Version: string, Date: string, Lines: { string }?, Groups: { Group }? } }
+}
 
 Changelog.CLOSING = "please join the discord server c:"
 
