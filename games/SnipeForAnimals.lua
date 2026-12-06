@@ -504,6 +504,17 @@ local function trainingStation()
     for _,m in ipairs(folder:GetChildren()) do
         if m:GetAttribute('Owner')==player.UserId and not m:GetAttribute('Admin') then return m end
     end
+    -- Fallback: nearest unclaimed, non-admin station.
+    local r=root(); local best,bestDist
+    for _,m in ipairs(folder:GetChildren()) do
+        local owner=m:GetAttribute('Owner')
+        if (owner==nil or owner==0) and not m:GetAttribute('Admin') and m:FindFirstChild('Zone') then
+            local ok,pv=pcall(function() return m:GetPivot().Position end)
+            local d=(ok and r) and (r.Position-pv).Magnitude or 0
+            if not bestDist or d<bestDist then best,bestDist=m,d end
+        end
+    end
+    return best
 end
 local seenTaps=setmetatable({},{__mode='k'})
 local function boostTraining()
@@ -552,7 +563,20 @@ local function train()
     if not pos and m:GetAttribute('Origin') and typeof(m:GetAttribute('Origin'))=='CFrame' then pos=m:GetAttribute('Origin').Position end
     if not pos then status('Training zone unavailable'); return false end
     state.last.trainEnter=os.clock(); status('Travelling to training circle')
-    if not move(pos,12) and not attr('AfkTraining',false) then fail('trainEnter','Could not reach training circle'); return false end
+    if not move(pos,12) and not attr('AfkTraining',false) then
+        -- Fallback: teleport onto the training circle (old behaviour) when walking/tweening fails.
+        cancelTravel()
+        local r,h=root()
+        if r and h and not cancelled() then
+            status('Teleporting to training circle'); state.travelMethod='Teleport'
+            h:MoveTo(pos)
+            r.CFrame=CFrame.new(pos+Vector3.new(0,3,0))*(r.CFrame-r.Position)
+            r.AssemblyLinearVelocity=Vector3.zero
+        end
+        if not waitFor(function() return attr('AfkTraining',false) end,2) then
+            fail('trainEnter','Could not reach training circle'); return false
+        end
+    end
     if waitFor(function() return attr('AfkTraining',false) end,4) then
         state.ownTraining=true; success('trainEnter'); state.trainStartedAt=os.clock(); state.trainStartedPoints=n(attr('ScopePoints'))
         return true
