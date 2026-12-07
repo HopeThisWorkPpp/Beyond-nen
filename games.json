@@ -3,6 +3,9 @@
     {
       "name": "Beyond Nen",
       "place_id": 6016716328,
+      "place_ids": [
+        78073853031462
+      ],
       "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/Beyond",
       "premium": false,
       "status": "online",
