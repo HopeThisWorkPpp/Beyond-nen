@@ -2359,6 +2359,11 @@ function Library.KeySystem(o)
 	corner(dcBtn, 8)
 	paint(dcBtn, { BackgroundColor3 = "discord" })
 	label(dcBtn, { Text = "Join Discord", Font = Enum.Font.GothamBold, TextSize = 13, Size = UDim2.fromScale(1, 1), AlignX = Enum.TextXAlignment.Center, Color = "white" })
+	-- no GetKeyUrl: keys come from the Discord, so hide Get Key and widen the Discord button
+	if o.GetKeyUrl == nil then
+		getBtn.Visible = false
+		dcBtn.Size = UDim2.fromScale(1, 1)
+	end
 
 	local function setStatus(t, key) status.Text = t paint(status, { TextColor3 = key or "textMute" }) end
 	getBtn.MouseButton1Click:Connect(function()

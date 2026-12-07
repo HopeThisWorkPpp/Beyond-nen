@@ -8,11 +8,11 @@ Roblox script hub with a free key tier and a Premium tier.
 loadstring(game:HttpGet("https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/loader.lua"))()
 ```
 
-Run it, press **Get Key** in the key screen, finish the steps in your browser, then paste the key.
+Run it, tap **Join Discord** in the key screen to copy the invite, get your key in the Discord, then paste it.
 
 ## Get a free key
 
-Key site: https://key.robloxscriptvault.org
+Join the Discord: https://discord.gg/8nsm67njG
 
 Free keys last 24 hours.
 

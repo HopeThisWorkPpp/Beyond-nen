@@ -3,8 +3,7 @@
 -- Flow: key screen -> server checks key + device -> server returns the game script if the game is supported -> run it.
 --
 -- Premium games: premium-key-check validates the key, then the script loads from this repo.
--- Free keys: the device id is sent only in POST bodies. The Get Key link holds a
--- one-time ticket from POST /start, never the device id.
+-- Free keys: users get them in the Discord. The device id is sent only in POST bodies.
 --
 -- No secrets live in this file. It is public: anything here can be read by anyone.
 
@@ -178,7 +177,6 @@ local HttpService = game:GetService("HttpService")
 local ENV = (type(getgenv) == "function" and getgenv()) or _G
 
 local API      = "https://key.robloxscriptvault.org"
-local GETKEY   = "https://key.robloxscriptvault.org/getkey"
 local HUB_URL  = "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/ZentynalHub.lua"
 local DISCORD  = "https://discord.gg/8nsm67njG"
 local PREMIUM_API       = "https://phmyoevpgzcgbwuvvtok.supabase.co/functions/v1/premium-key-check"
@@ -379,32 +377,16 @@ local function checkKey(key)
 	return false, tostring(data.reason or "Invalid key.")
 end
 
--- Get Key link: asks the key server for a one-time ticket the first time the
--- user taps Get Key. The link only contains that ticket, never the device id.
-local keyTicket
-local function getKeyUrl()
-	if not HWID then return nil end
-	if not keyTicket then
-		local data = decode((httpPostJson(API .. "/start", { hwid = HWID })))
-		if data and data.ok and type(data.ticket) == "string" and data.ticket:match("^[a-z0-9]+$") then
-			keyTicket = data.ticket
-		end
-	end
-	if not keyTicket then return nil end
-	return GETKEY .. "?t=" .. keyTicket
-end
-
 ZT_PROTECTED[checkPremium] = true
 ZT_PROTECTED[freeCheck] = true
 ZT_PROTECTED[checkKey] = true
-ZT_PROTECTED[getKeyUrl] = true
 
 lib.KeySystem({
 	Title = "Zentynal Hub",
 	Subtitle = "Key System",
 	Discord = DISCORD,
 	SaveFile = "Zentynal/key.txt",
-	GetKeyUrl = getKeyUrl,
+	Note = "1. Join the Discord\n2. Get your key in the Discord\n3. Paste your key below",
 	Validate = checkKey,
 })
 
