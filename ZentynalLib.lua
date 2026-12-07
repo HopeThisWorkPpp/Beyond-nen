@@ -1949,6 +1949,7 @@ function Library.CreateWindow(opts)
 		tab._label.ZIndex = 2
 		tab._label.Visible = sideExpanded
 		tab._tileBack = tileBack
+		tab.Button = b -- set before shapeTab(), which reads tb.Button
 		-- small caption under the icon when the sidebar is collapsed (phones)
 		tab._mini = label(b, { Text = tab.Name, Font = Enum.Font.GothamMedium, TextSize = 9, Color = "textMute", AlignX = Enum.TextXAlignment.Center,
 			Position = UDim2.new(0, -6, 0, 34), Size = UDim2.new(1, 12, 0, 11), Truncate = true, ZIndex = 2 })
