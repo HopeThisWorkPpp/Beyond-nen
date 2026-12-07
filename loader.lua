@@ -1,8 +1,8 @@
 -- Zentynal Hub loader
--- Usage: loadstring(game:HttpGet("https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/loader.lua"))()
+-- Usage: loadstring(game:HttpGet("https://key.robloxscriptvault.org/loader.lua"))()
 -- Flow: key screen -> server checks key + device -> server returns the game script if the game is supported -> run it.
 --
--- Premium games: premium-key-check validates the key, then the script loads from this repo.
+-- Premium games: premium-key-check validates the key, then the script loads from the site (which reads this repo).
 -- Free keys: users get them in the Discord. The device id is sent only in POST bodies.
 --
 -- No secrets live in this file. It is public: anything here can be read by anyone.
@@ -177,12 +177,12 @@ local HttpService = game:GetService("HttpService")
 local ENV = (type(getgenv) == "function" and getgenv()) or _G
 
 local API      = "https://key.robloxscriptvault.org"
-local HUB_URL  = "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/ZentynalHub.lua"
+local HUB_URL  = API .. "/r/ZentynalHub.lua"
 local DISCORD  = "https://discord.gg/8nsm67njG"
 local PREMIUM_API       = "https://phmyoevpgzcgbwuvvtok.supabase.co/functions/v1/premium-key-check"
-local REPO     = "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/"
+local REPO     = API .. "/r/"
 
--- games.json "script" can be a path in this repo or a full URL (a script hosted in another repo)
+-- games.json "script" can be a path in this repo (served by the site under /r/) or a full URL (a script hosted elsewhere)
 local function scriptUrl(path)
 	if path:find("^https?://") then return path end
 	return REPO .. path
@@ -320,11 +320,11 @@ local function checkPremium(key)
 	accepted = true
 	info = { ok = true, tier = "premium", expires_at = data.expires_at, game = gameEntry and gameEntry.name }
 
-	-- Valid key: load the game script from the repo (games.json "script" path).
-	-- Premium scripts live in the public repo; the key check above gates the loader.
+	-- Valid key: load the game script from the site (games.json "script" path).
+	-- The script is read from the repo through the site's /r/ route; the key check above gates the loader.
 	if gameEntry and type(gameEntry.script) == "string" then
 		local src = httpGet(scriptUrl(gameEntry.script) .. "?t=" .. tostring(math.floor(os.time() / 60))) or httpGet(scriptUrl(gameEntry.script))
-		if type(src) == "string" and #src > 0 and not src:find("^404") then
+		if type(src) == "string" and #src > 0 and not src:find("^404") and not src:find("^not found") then
 			gameScript = src
 		elseif gameEntry.premium then
 			premiumLocked = true
@@ -364,10 +364,10 @@ local function checkKey(key)
 			gameScript = data.script
 			return true, "Key valid (" .. tostring(data.tier or "free") .. "). Loading " .. tostring(data.game or "script") .. "..."
 		end
-		-- Free game the key server doesn't know yet: load it from games.json / the repo.
+		-- Free game the key server doesn't know yet: load it from games.json / the site.
 		if gameEntry and not gameEntry.premium and type(gameEntry.script) == "string" then
 			local src = httpGet(scriptUrl(gameEntry.script) .. "?t=" .. tostring(math.floor(os.time() / 60))) or httpGet(scriptUrl(gameEntry.script))
-			if type(src) == "string" and #src > 0 and not src:find("^404") then
+			if type(src) == "string" and #src > 0 and not src:find("^404") and not src:find("^not found") then
 				gameScript = src
 				return true, "Key valid (" .. tostring(data.tier or "free") .. "). Loading " .. tostring(gameEntry.name) .. "..."
 			end
