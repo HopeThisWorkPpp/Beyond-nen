@@ -1,5 +1,5 @@
 --[[
-	Zentynal Hub shell  v3.3
+	Zentynal Hub shell  v3.4
 	Shared by the loader and every game script so all of them look the same.
 
 	Usage (inside a game script):
@@ -30,7 +30,7 @@ local REPO = (type(ENV.ZentynalRepo) == "string" and ENV.ZentynalRepo ~= "" and 
 	or "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/"
 
 local Hub = {
-	Version = "3.3.0",
+	Version = "3.4.0",
 	REPO = REPO,
 	LIB_URL = REPO .. "ZentynalLib.lua",
 	GAMES_URL = REPO .. "games.json",
@@ -940,15 +940,23 @@ function Hub.KeyTimeLeft()
 	return math.max(m, 1) .. "m"
 end
 
-local function tile(parent, title, order)
-	local t = mk("Frame", { BorderSizePixel = 0, LayoutOrder = order }, parent)
-	corner(t, 8)
+local TILE_H = 56
+local function tile(parent, title, order, accentKey)
+	local t = mk("Frame", { BorderSizePixel = 0, LayoutOrder = order, ClipsDescendants = true }, parent)
+	corner(t, 10)
 	paint(t, { BackgroundColor3 = "tile" })
-	local st = mk("UIStroke", { Thickness = 1, Transparency = 0.4 }, t)
+	local st = mk("UIStroke", { Thickness = 1, Transparency = 0.35, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, t)
 	paint(st, { Color = "stroke" })
-	mk("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 7) }, t)
-	text(t, { Text = string.upper(title), Size = 10, Font = Enum.Font.GothamBold, Color = "textMute", Box = UDim2.new(1, 0, 0, 13) })
-	return text(t, { Text = "...", Size = 14, Font = Enum.Font.GothamBold, Box = UDim2.new(1, 0, 0, 18), Pos = UDim2.fromOffset(0, 16), Truncate = true })
+	-- thin accent bar on the left edge
+	local bar = mk("Frame", { BorderSizePixel = 0, Size = UDim2.new(0, 3, 1, -18), Position = UDim2.fromOffset(0, 9) }, t)
+	corner(bar, 2)
+	paint(bar, { BackgroundColor3 = accentKey or "accent" })
+	local inner = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, -26, 1, 0), Position = UDim2.fromOffset(14, 0) }, t)
+	text(inner, { Text = string.upper(title), Size = 10, Font = Enum.Font.GothamBold, Color = "textMute", Box = UDim2.new(1, 0, 0, 12), Pos = UDim2.fromOffset(0, 11), Truncate = true })
+	local v = text(inner, { Text = "...", Size = 15, Font = Enum.Font.GothamBold, Box = UDim2.new(1, 0, 0, 18), Pos = UDim2.fromOffset(0, 27), Truncate = true })
+	t.MouseEnter:Connect(function() paint(st, { Color = accentKey or "accent" }) tween(st, { Transparency = 0.1 }, 0.15) end)
+	t.MouseLeave:Connect(function() paint(st, { Color = "stroke" }) tween(st, { Transparency = 0.35 }, 0.15) end)
+	return v, bar
 end
 
 -- Fills the Home "Welcome" section with the Zentynal profile card
@@ -966,22 +974,29 @@ function Hub.ProfileCard(window, home)
 		if c:IsA("GuiObject") then c:Destroy() end
 	end
 
-	-- header row: avatar + names + badges
-	local top = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 64), LayoutOrder = 1 }, sec.Body)
-	local ring = mk("Frame", { BorderSizePixel = 0, Size = UDim2.fromOffset(60, 60), Position = UDim2.fromOffset(0, 2) }, top)
+	-- header row: avatar + names + badges, name toggle on the right
+	local top = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 68), LayoutOrder = 1 }, sec.Body)
+	local ring = mk("Frame", { BorderSizePixel = 0, Size = UDim2.fromOffset(60, 60), Position = UDim2.fromOffset(0, 4) }, top)
 	corner(ring, 30)
 	paint(ring, { BackgroundColor3 = premium and "warn" or "accent" })
 	local av = mk("ImageLabel", { BorderSizePixel = 0, Size = UDim2.fromOffset(54, 54), Position = UDim2.fromOffset(3, 3), Image = "" }, ring)
 	corner(av, 27)
 	paint(av, { BackgroundColor3 = "panelAlt" })
+	-- online dot
+	local dot = mk("Frame", { BorderSizePixel = 0, Size = UDim2.fromOffset(14, 14), Position = UDim2.fromOffset(44, 44), ZIndex = 3 }, ring)
+	corner(dot, 7)
+	paint(dot, { BackgroundColor3 = "good" })
+	local dotSt = mk("UIStroke", { Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, dot)
+	paint(dotSt, { Color = "panel" })
 	task.spawn(function()
 		local ok, img = pcall(function()
 			return Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
 		end)
 		if ok and img then av.Image = img end
 	end)
-	local disp = text(top, { Text = LocalPlayer.DisplayName, Size = 16, Font = Enum.Font.GothamBlack, Pos = UDim2.fromOffset(72, 4), Box = UDim2.new(1, -72, 0, 20), Truncate = true })
-	local user = text(top, { Text = "@" .. Hub.ShownName(), Size = 12, Color = "textDim", Pos = UDim2.fromOffset(72, 24), Box = UDim2.new(1, -72, 0, 16), Truncate = true })
+	local RW = 90 -- room for the toggle on the right
+	local disp = text(top, { Text = LocalPlayer.DisplayName, Size = 17, Font = Enum.Font.GothamBlack, Pos = UDim2.fromOffset(74, 6), Box = UDim2.new(1, -74 - RW, 0, 20), Truncate = true })
+	local user = text(top, { Text = "@" .. Hub.ShownName(), Size = 12, Font = Enum.Font.GothamMedium, Color = "textDim", Pos = UDim2.fromOffset(74, 27), Box = UDim2.new(1, -74 - RW, 0, 15), Truncate = true })
 	nameLabels[user] = "@"
 	local function syncDisp()
 		local masked = Hub.LoadProfile().mask
@@ -989,16 +1004,43 @@ function Hub.ProfileCard(window, home)
 	end
 	syncDisp()
 	table.insert(maskListeners, syncDisp)
-	local badges = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, -72, 0, 22), Position = UDim2.fromOffset(72, 42) }, top)
+	local badges = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, -74, 0, 22), Position = UDim2.fromOffset(74, 45) }, top)
 	mk("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center }, badges)
 	pill(badges, "ZENTYNAL", "accent", 1)
 	pill(badges, premium and "PREMIUM" or "FREE", premium and "warn" or "textDim", 2)
 
-	-- stat tiles
-	local grid = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 2 }, sec.Body)
-	mk("UIGridLayout", { CellSize = UDim2.new(0.5, -4, 0, 44), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
-	local tPlan = tile(grid, "Plan", 1)
-	local tKey = tile(grid, "Key time left", 2)
+	local tb, bl = button(top, { Text = "", Bg = "panelAlt", Fg = "textDim", Box = UDim2.fromOffset(82, 26), Pos = UDim2.new(1, -82, 0, 6), Radius = 13, Callback = function()
+		Hub.SetMask(not Hub.LoadProfile().mask)
+	end })
+	bl.TextSize = 11
+	local tbSt = mk("UIStroke", { Thickness = 1, Transparency = 0.3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, tb)
+	paint(tbSt, { Color = "stroke" })
+	local function syncBtn(masked) bl.Text = masked and "Show name" or "Hide name" end
+	syncBtn(p.mask)
+	table.insert(maskListeners, syncBtn)
+
+	-- divider
+	local div = mk("Frame", { BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 1), LayoutOrder = 2, BackgroundTransparency = 0.3 }, sec.Body)
+	paint(div, { BackgroundColor3 = "stroke" })
+
+	-- stat tiles: 2 columns on phones, 4 on wide cards. Height is set in code
+	-- because AutomaticSize mis-measures inside the window's UIScale.
+	local GAP = 8
+	local grid = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, TILE_H * 2 + GAP), LayoutOrder = 3 }, sec.Body)
+	local gl = mk("UIGridLayout", { CellSize = UDim2.new(0.5, -GAP / 2, 0, TILE_H), CellPadding = UDim2.fromOffset(GAP, GAP), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
+	local function fitGrid()
+		local sc = pageScale(window)
+		local w = grid.AbsoluteSize.X / sc
+		local cols = (w >= 560) and 4 or 2
+		gl.CellSize = UDim2.new(1 / cols, -GAP * (cols - 1) / cols, 0, TILE_H)
+		local rows = math.ceil(4 / cols)
+		grid.Size = UDim2.new(1, 0, 0, rows * TILE_H + (rows - 1) * GAP)
+	end
+	grid:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitGrid)
+	task.defer(fitGrid)
+
+	local tPlan = tile(grid, "Plan", 1, premium and "warn" or "accent")
+	local tKey, keyBar = tile(grid, "Key time left", 2)
 	local tSess = tile(grid, "Sessions", 3)
 	local tSince = tile(grid, "Member since", 4)
 	tPlan.Text = premium and "Premium" or "Free"
@@ -1009,21 +1051,26 @@ function Hub.ProfileCard(window, home)
 	local function tickKey()
 		local s = Hub.KeyTimeLeft()
 		tKey.Text = s
-		paint(tKey, { TextColor3 = (s == "Expired") and "bad" or "text" })
+		local exp = expiryEpoch(z.expires_at)
+		local left = exp and (exp - os.time())
+		local key = "text"
+		if s == "Expired" then key = "bad"
+		elseif left and left < 3 * 3600 then key = "warn" end
+		paint(tKey, { TextColor3 = key })
+		paint(keyBar, { BackgroundColor3 = (key == "text") and "accent" or key })
 	end
 	tickKey()
 	task.spawn(function()
 		while sec.Body.Parent do task.wait(30) pcall(tickKey) end
 	end)
 
-	-- mask button
-	local row = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 32), LayoutOrder = 3 }, sec.Body)
-	local _, bl = button(row, { Text = "", Bg = "panelAlt", Fg = "text", Box = UDim2.fromOffset(150, 30), Radius = 15, Callback = function()
-		Hub.SetMask(not Hub.LoadProfile().mask)
-	end })
-	local function syncBtn(masked) bl.Text = masked and "Show my name" or "Hide my name" end
-	syncBtn(p.mask)
-	table.insert(maskListeners, syncBtn)
+	-- fade the card in once
+	for i, c in ipairs(grid:GetChildren()) do
+		if c:IsA("Frame") then
+			c.BackgroundTransparency = 1
+			task.delay(0.04 * i, function() pcall(tween, c, { BackgroundTransparency = 0 }, 0.3) end)
+		end
+	end
 end
 
 -- Sidebar footer name follows the mask setting too
