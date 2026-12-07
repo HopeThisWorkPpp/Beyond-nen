@@ -1,0 +1,37 @@
+# Temporary: inserts one line in ZentynalLib.lua, then can be deleted.
+name: Fix AddTab (temporary)
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/fix-addtab.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch ZentynalLib.lua
+        run: |
+          python3 - <<'PY'
+          p = "ZentynalLib.lua"
+          s = open(p, encoding="utf-8", newline="").read()
+          old = "\t\ttab._tileBack = tileBack\n"
+          new = old + "\t\ttab.Button = b -- set before shapeTab(), which reads tb.Button\n"
+          if new in s:
+              print("already patched")
+              raise SystemExit(0)
+          assert s.count(old) == 1, "anchor line found %d times" % s.count(old)
+          s = s.replace(old, new, 1)
+          open(p, "w", encoding="utf-8", newline="").write(s)
+          print("patched")
+          PY
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ZentynalLib.lua
+          if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
+          git commit -m "Fix AddTab: set tab.Button before shapeTab (v3.4.0 regression)"
+          git push
