@@ -1646,7 +1646,41 @@ function Library.CreateWindow(opts)
 		end)
 	end
 
+	-- tab button shape: icon + label in a row (open), icon + caption stacked (collapsed)
+	local function shapeTab(tb, expanded)
+		if not tb._tileBack then return end
+		tb.Button.Size = UDim2.new(1, 0, 0, expanded and (compact and 40 or 36) or 50)
+		tb._tileBack.Position = expanded and UDim2.new(0, 6, 0.5, -14) or UDim2.new(0.5, -14, 0, 4)
+		tb._label.Visible = expanded
+		tb._mini.Visible = not expanded
+	end
+
+	-- tooltip next to a collapsed tab (full name, since captions can cut off)
+	local tip = mk("Frame", { Name = "TabTip", BorderSizePixel = 0, Size = UDim2.fromOffset(0, 26), AutomaticSize = Enum.AutomaticSize.X, Visible = false, ZIndex = 50 }, main)
+	corner(tip, 7)
+	paint(tip, { BackgroundColor3 = "panelHi" })
+	stroke(tip, "strokeHi", 0)
+	pad(tip, 0, 0, 10, 10)
+	local tipText = label(tip, { Text = "", Font = Enum.Font.GothamBold, TextSize = 12, Size = UDim2.fromOffset(0, 26), AutoSize = Enum.AutomaticSize.X, ZIndex = 51 })
+	local tipOwner
+	local function showTip(tb)
+		if sideExpanded or not tb.Button.Visible then return end
+		local sc = uiScale.Scale
+		if sc < 0.01 then sc = 1 end
+		local b = tb.Button
+		local y = (b.AbsolutePosition.Y - main.AbsolutePosition.Y) / sc + (b.AbsoluteSize.Y / sc) / 2 - 13
+		tipText.Text = tb.Name
+		tip.Position = UDim2.fromOffset(SIDE_SHUT + 6, y)
+		tip.Visible = true
+		tipOwner = tb
+	end
+	local function hideTip(tb)
+		if tb == nil or tipOwner == tb then tip.Visible = false tipOwner = nil end
+	end
+	nav:GetPropertyChangedSignal("CanvasPosition"):Connect(function() hideTip() end)
+
 	local function setSidebar(expanded, anim)
+		hideTip()
 		sideExpanded = expanded
 		local w = sideW()
 		local t = anim and 0.22 or 0
@@ -1661,7 +1695,7 @@ function Library.CreateWindow(opts)
 		nav.Size = UDim2.new(1, 0, 1, expanded and -122 or -160)
 		for _, g in pairs(window.Groups) do g.Header.Visible = expanded g.Line.Visible = not expanded end
 		for _, tb in ipairs(window.Tabs) do
-			tb._label.Visible = expanded
+			shapeTab(tb, expanded)
 			if tb._badge then tb._badge.Visible = expanded and tb._badge.Text ~= "" end
 		end
 		window:_relayout()
@@ -1872,6 +1906,10 @@ function Library.CreateWindow(opts)
 			paintIcon(t._icon, t.Icon, sel and "accentText" or "textDim")
 			paint(t._label, { TextColor3 = sel and "text" or "textDim" })
 			t._label.Font = sel and Enum.Font.GothamBold or Enum.Font.GothamMedium
+			if t._mini then
+				paint(t._mini, { TextColor3 = sel and "text" or "textMute" })
+				t._mini.Font = sel and Enum.Font.GothamBold or Enum.Font.GothamMedium
+			end
 		end
 		self.Current = tab
 		moveIndicator(true)
@@ -1910,6 +1948,11 @@ function Library.CreateWindow(opts)
 		tab._label = label(b, { Text = tab.Name, TextSize = 13, Color = "textDim", Position = UDim2.fromOffset(42, 0), Size = UDim2.new(1, -48, 1, 0), Truncate = true })
 		tab._label.ZIndex = 2
 		tab._label.Visible = sideExpanded
+		tab._tileBack = tileBack
+		-- small caption under the icon when the sidebar is collapsed (phones)
+		tab._mini = label(b, { Text = tab.Name, Font = Enum.Font.GothamMedium, TextSize = 9, Color = "textMute", AlignX = Enum.TextXAlignment.Center,
+			Position = UDim2.new(0, -6, 0, 34), Size = UDim2.new(1, 12, 0, 11), Truncate = true, ZIndex = 2 })
+		shapeTab(tab, sideExpanded)
 		tab._badge = mk("TextLabel", { BorderSizePixel = 0, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(0, 16),
 			AutomaticSize = Enum.AutomaticSize.X, Font = Enum.Font.GothamBold, TextSize = 10, Text = o.Badge and tostring(o.Badge) or "", ZIndex = 3 }, b)
 		corner(tab._badge, 8)
@@ -1922,12 +1965,16 @@ function Library.CreateWindow(opts)
 		end
 		tab.Button = b
 		b.MouseEnter:Connect(function()
+			showTip(tab)
 			if self.Current ~= tab then
 				tween(b, { BackgroundTransparency = 0.55 }, 0.12)
 				paint(tab._label, { TextColor3 = "text" })
+				paint(tab._mini, { TextColor3 = "text" })
 			end
 		end)
 		b.MouseLeave:Connect(function()
+			hideTip(tab)
+			if self.Current ~= tab then paint(tab._mini, { TextColor3 = "textMute" }) end
 			tween(press, { Scale = 1 }, 0.12)
 			if self.Current ~= tab then
 				tween(b, { BackgroundTransparency = 1 }, 0.15)
@@ -1936,7 +1983,14 @@ function Library.CreateWindow(opts)
 		end)
 		b.MouseButton1Down:Connect(function() tween(press, { Scale = 0.96 }, 0.08) end)
 		b.MouseButton1Up:Connect(function() tween(press, { Scale = 1 }, 0.14, Enum.EasingStyle.Back) end)
-		b.MouseButton1Click:Connect(function() self:SelectTab(tab) end)
+		b.MouseButton1Click:Connect(function()
+			self:SelectTab(tab)
+			-- touch has no hover: flash the name briefly after a tap
+			if UserInputService.TouchEnabled then
+				showTip(tab)
+				task.delay(1.2, function() hideTip(tab) end)
+			end
+		end)
 
 		local page = mk("ScrollingFrame", { Name = "Page_" .. tab.Name, BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), Visible = false,
 			CanvasSize = UDim2.new(), ScrollBarThickness = 3, ScrollingDirection = Enum.ScrollingDirection.Y }, pages)
