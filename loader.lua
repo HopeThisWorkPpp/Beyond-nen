@@ -255,6 +255,11 @@ end
 
 local HWID = getHwid()
 
+-- ZentynalHub.lua downloads the UI library, games.json and the changelog from getgenv().ZentynalRepo
+-- (it defaults to GitHub). Point it at the site so those downloads never touch GitHub either.
+-- A tester can still set getgenv().ZentynalRepo to a branch before running the loader.
+if type(ENV.ZentynalRepo) ~= "string" or ENV.ZentynalRepo == "" then ENV.ZentynalRepo = REPO end
+
 local hubSrc = httpGet(HUB_URL .. "?t=" .. tostring(math.floor(os.time() / 60))) or httpGet(HUB_URL)
 if not hubSrc then error("[Zentynal] Could not download the hub") end
 local hubFn, hubErr = loadstring(hubSrc, "@ZentynalHub")
