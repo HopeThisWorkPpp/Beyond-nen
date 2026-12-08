@@ -72,6 +72,16 @@
       "description": "Auto snipe, auto train, index and mystery hunt, ESP, auto sell, auto upgrades and more."
     },
     {
+      "name": "RoChess!",
+      "place_id": 130878180532794,
+      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/RoChess",
+      "premium": false,
+      "status": "online",
+      "version": "1.0.5",
+      "updated": "2026-12-08",
+      "description": "Best move arrow, auto play, humanizer and delay options. Uses Lichess cloud and Stockfish."
+    },
+    {
       "name": "More games soon",
       "tag": "Suggest a game",
       "place_id": null,
