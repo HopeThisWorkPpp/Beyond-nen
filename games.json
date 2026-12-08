@@ -53,6 +53,15 @@
       "premium": false
     },
     {
+      "name": "Half Punch",
+      "place_id": 73547227876007,
+      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/HalfPunch",
+      "premium": false,
+      "status": "online",
+      "updated": "2026-12-08",
+      "description": "Kill aura, auto guard, unbreakable balance, fly, movement boost, custom knockup and more."
+    },
+    {
       "name": "More games soon",
       "tag": "Suggest a game",
       "place_id": null,
