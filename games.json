@@ -62,6 +62,16 @@
       "description": "Kill aura, auto guard, unbreakable balance, fly, movement boost, custom knockup and more."
     },
     {
+      "name": "Snipe for Animals",
+      "place_id": 134649509355224,
+      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/SnipeForAnimals",
+      "premium": false,
+      "status": "online",
+      "version": "1.9.4",
+      "updated": "2026-12-08",
+      "description": "Auto snipe, auto train, index and mystery hunt, ESP, auto sell, auto upgrades and more."
+    },
+    {
       "name": "More games soon",
       "tag": "Suggest a game",
       "place_id": null,
