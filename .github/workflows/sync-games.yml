@@ -1,0 +1,26 @@
+name: Sync supported games
+
+on:
+  push:
+    branches: [main]
+    paths: [games.json]
+  workflow_dispatch:
+
+concurrency:
+  group: sync-games
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Sync Discord embed, site page and Supabase
+        run: node scripts/sync-games.mjs
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          SITE_REPO_TOKEN: ${{ secrets.SITE_REPO_TOKEN }}
