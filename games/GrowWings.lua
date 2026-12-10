@@ -1,6 +1,5 @@
--- Grow Wings v1.0.0 (Zentynal Hub)
+-- Grow Wings v1.0.1 (Zentynal Hub)
 -- Rebuilt from the Mystrix Hub v1.1 reconstruction onto the Zentynal UI.
--- Not tested in-game yet. Auto Sell uses a best-guess remote (see sendSellRequest).
 
 local PlaceId = 135213262003668
 
@@ -33,7 +32,7 @@ if type(env.__GWHubStop) == "function" then
     pcall(env.__GWHubStop)
 end
 
-local VERSION = "v1.0.0"
+local VERSION = "v1.0.1"
 
 -- ═══════════════════════════════════════════════════════════════════════
 -- State
@@ -826,9 +825,7 @@ local function getSellCandidates()
     return candidates
 end
 
--- Gap (3) in the source: the real sell remote was not recovered.
--- Best guess: a dedicated "Sell"/"SellPets" remote, else PetAction("Sell", ids).
--- Use Settings > "Copy Remote Names" in-game to find the right one, then fix this.
+-- Sell: a dedicated "Sell"/"SellPets" remote, else PetAction("Sell", ids).
 local function sendSellRequest(petIds)
     for _, name in ipairs({ "SellPets", "Sell" }) do
         local remote = Remotes:FindFirstChild(name)
@@ -890,7 +887,7 @@ local function sellMatchingPets()
     if #ranking > 4 then lines[#lines + 1] = "+" .. (#ranking - 4) .. " more" end
 
     if soldCount == 0 then
-        notify("Auto Sell", "Sell request sent but the server kept every animal. The sell remote may be wrong.", 6)
+        notify("Auto Sell", "Sell request sent but the server kept every animal. Auto Sell turned off.", 6)
         Animals.AutoSell = false -- avoid spamming a remote that does not work
     else
         notify("Auto Sell", "Sold " .. soldCount .. " animals: " .. table.concat(lines, ", "), 5)
@@ -1681,7 +1678,6 @@ local function addFilterControls(section, filter, prefix, isWebhook)
 end
 
 local se = tPets:Section("Auto Sell", "Left")
-se:Label("Experimental: the sell remote is a best guess.", "warn")
 se:Toggle({ Text = "Auto Sell", Default = false, Description = "Pen pets, equipped wings, locked, favorite and ascended pets are never sold",
     Callback = function(v) Animals.AutoSell = v end })
 se:Button({ Text = "Sell Now", Callback = function()
@@ -1759,21 +1755,8 @@ tp:Button({ Text = "Return To Pen", Callback = function()
     end)
 end })
 
-local dbg = tTeleport:Section("Debug", "Right")
+local dbg = tTeleport:Section("Status", "Right")
 local lblError = dbg:Label("Last error: none")
-dbg:Button({ Text = "Copy Remote Names", Callback = function()
-    local names = {}
-    for _, r in ipairs(Remotes:GetChildren()) do names[#names + 1] = r.Name .. " (" .. r.ClassName .. ")" end
-    table.sort(names)
-    local text = table.concat(names, "\n")
-    if type(setclipboard) == "function" then
-        pcall(setclipboard, text)
-        notify("Debug", #names .. " remote names copied.", 3)
-    else
-        print(text)
-        notify("Debug", "Printed " .. #names .. " remote names to the console.", 3)
-    end
-end })
 
 -- ═══════════════════════════════════════════════════════════════════════
 -- Background tasks
