@@ -94,6 +94,16 @@
       "updated": "2026-12-09"
     },
     {
+      "name": "Cast For Sea Monsters",
+      "place_id": 92217196997060,
+      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/CastForSeaMonsters",
+      "premium": false,
+      "status": "online",
+      "version": "0.1.11",
+      "updated": "2026-12-09",
+      "description": "Smart autofarm: fishing, training, aquarium, upgrades, selling, rewards and eggs."
+    },
+    {
       "name": "More games soon",
       "tag": "Suggest a game",
       "place_id": null,
