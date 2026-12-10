@@ -104,6 +104,16 @@
       "description": "Smart autofarm: fishing, training, aquarium, upgrades, selling, rewards and eggs."
     },
     {
+      "name": "Grow Wings",
+      "place_id": 135213262003668,
+      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/GrowWings",
+      "premium": false,
+      "status": "online",
+      "version": "1.0.0",
+      "updated": "2026-12-10",
+      "description": "Auto grow, auto farm, pets, upgrades, rebirth, teleports, auto sell and webhook."
+    },
+    {
       "name": "More games soon",
       "tag": "Suggest a game",
       "place_id": null,
