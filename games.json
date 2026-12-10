@@ -82,6 +82,14 @@
       "description": "Best move arrow, auto play, humanizer and delay options. Uses Lichess cloud and Stockfish."
     },
     {
+      "name": "Rob Rush",
+      "place_id": 134478737307892,
+      "script": "https://raw.githubusercontent.com/HopeThisWorkPpp/Robrun/refs/heads/main/robrun",
+      "premium": false,
+      "status": "online",
+      "updated": "2026-12-09"
+    },
+    {
       "name": "More games soon",
       "tag": "Suggest a game",
       "place_id": null,
