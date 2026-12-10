@@ -48,7 +48,7 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 
 export function addGamesToPage(html, games) {
   const listed = new Set();
-  const re = /<div class="game[^"]*"><div><strong>([^<]*)<\/strong>/g;
+  const re = /<div class="game[^"]*">(?:<img[^>]*>)?<div><strong>([^<]*)<\/strong>/g;
   let m;
   while ((m = re.exec(html))) listed.add(m[1].trim().toLowerCase());
   const added = [];
@@ -60,7 +60,8 @@ export function addGamesToPage(html, games) {
       .replace(/,?\s*and more\.?$/i, '')
       .replace(/\.$/, '');
     const tag = g.premium ? '<span class="tag prem">Premium</span>' : '<span class="tag free">Free</span>';
-    rows += '    <div class="game"><div><strong>' + esc(g.name) + '</strong><span>' + esc(desc) + '</span></div>' + tag + '</div>\n';
+    const icon = '<img class="gicon" src="/thumb/' + String(g.place_id).replace(/[^0-9]/g, '') + '" alt="" loading="lazy" width="56" height="56" onerror="this.remove()">';
+    rows += '    <div class="game">' + icon + '<div><strong>' + esc(g.name) + '</strong><span>' + esc(desc) + '</span></div>' + tag + '</div>\n';
     added.push(g.name);
   }
   if (!added.length) return { added, content: html };
