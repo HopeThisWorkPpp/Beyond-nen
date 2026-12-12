@@ -1,4 +1,4 @@
---[[ Zentynal | Rob Rush TEST v3 (Plus + Auto farm + Auto mask + Teleport)
+--[[ Zentynal | Rob Rush TEST v4 (Plus + Auto farm + Auto mask + Teleport + Hold)
 	Downloads your current Rob Rush script, adds Auto loot / Auto farm / Auto mask to the Car tab, then runs it as one script.
 	Nothing is changed in the zen repo. If the script layout changes and an anchor is missing, it stops with a clear error.
 ]]
@@ -24,6 +24,7 @@ splice("Prompt_Instant = false, Prompt_ReachMult = 1,", [==[
 -- 2) logic, placed before the mobile gui block
 splice('local mobileGui = Instance.new("ScreenGui")', [==[
 local lootPrompts, lootScanT, lootFired = {}, 0, setmetatable({}, { __mode = "k" })
+local lootBusy = false
 local function lootKind(p)
     if p.Name == "RRLootPrompt" then
         local o = p.Parent
@@ -73,23 +74,29 @@ local function lootPromptPos(p)
     if a:IsA("Model") then return a:GetPivot().Position end
     return nil
 end
+-- Hold prompts (Steal/Break/Search) need the full hold time. Stay still until it ends.
 local function activate(p)
-    pcall(fireproximityprompt, p)
-    if p.HoldDuration > 0 then
-        task.spawn(function()
-            task.wait(0.25)
-            if p.Parent and p.Enabled then
-                pcall(function()
-                    p:InputHoldBegin()
-                    task.wait(p.HoldDuration + 0.1)
-                    p:InputHoldEnd()
-                end)
-            end
-        end)
+    if lootBusy then return end
+    local hold = p.HoldDuration or 0
+    if hold <= 0 then
+        pcall(fireproximityprompt, p)
+        return
     end
+    lootBusy = true
+    task.spawn(function()
+        pcall(function()
+            p:InputHoldBegin()
+            local t0 = tick()
+            while tick() - t0 < hold + 0.25 and p.Parent do task.wait(0.05) end
+            p:InputHoldEnd()
+        end)
+        task.wait(0.3)
+        if p.Parent and p.Enabled then pcall(fireproximityprompt, p) end
+        lootBusy = false
+    end)
 end
 bind(RunService.Heartbeat, function()
-    if not Config.AutoLoot_Enabled or type(fireproximityprompt) ~= "function" then return end
+    if not Config.AutoLoot_Enabled or type(fireproximityprompt) ~= "function" or lootBusy then return end
     ensureScan()
     local now = tick()
     local char = LocalPlayer.Character
@@ -97,7 +104,7 @@ bind(RunService.Heartbeat, function()
     if not root then return end
     for _, e in ipairs(lootPrompts) do
         local p = e.p
-        if p.Parent and p.Enabled and Config[e.k] and (not lootFired[p] or now - lootFired[p] >= Config.AutoLoot_Delay + 1.2) then
+        if p.Parent and p.Enabled and Config[e.k] and (not lootFired[p] or now - lootFired[p] >= Config.AutoLoot_Delay + 1.5) then
             local pos = lootPromptPos(p)
             if pos and (pos - root.Position).Magnitude <= math.min(p.MaxActivationDistance, Config.AutoLoot_Reach) then
                 lootFired[p] = now
@@ -118,8 +125,9 @@ bind(RunService.Heartbeat, function()
     local root = char and char:FindFirstChild("HumanoidRootPart")
     local hum = char and char:FindFirstChildOfClass("Humanoid")
     if not root or not hum or hum.Health <= 0 then return end
+    if lootBusy then farmSince = now; return end -- holding a prompt: do not move
     if farmTarget and (not farmTarget.p.Parent or not farmTarget.p.Enabled) then farmTarget = nil end
-    if farmTarget and now - farmSince > 12 then farmSkip[farmTarget.p] = now + 90; farmTarget = nil end
+    if farmTarget and now - farmSince > 10 then farmSkip[farmTarget.p] = now + 90; farmTarget = nil end
     if not farmTarget then
         local best, bd = nil, Config.AutoFarm_Range
         for _, e in ipairs(lootPrompts) do
@@ -136,7 +144,7 @@ bind(RunService.Heartbeat, function()
         local pos = lootPromptPos(farmTarget.p)
         if pos then
             if Config.AutoFarm_TP then
-                if not farmTped or (pos - root.Position).Magnitude > 10 then
+                if not farmTped then
                     farmTped = true
                     root.AssemblyLinearVelocity = Vector3.zero
                     root.CFrame = CFrame.new(pos + Vector3.new(0, 3, 0))
@@ -172,7 +180,7 @@ end)
 -- 3) UI section in the Car tab, before the Movement section
 splice("local moveSec", [==[
 local lootSec = CarTab:Section("Auto loot", "Right")
-lootSec:Label("Auto loot fires prompts in reach. Auto farm goes to the nearest loot. Auto mask puts your mask on so criminal loot unlocks.")
+lootSec:Label("Auto loot holds prompts in reach for their full time. Auto farm goes to the nearest loot. Auto mask makes you a criminal.")
 toggle(lootSec, "Auto mask (become criminal)", "AutoMask_Enabled")
 toggle(lootSec, "Auto loot", "AutoLoot_Enabled")
 toggle(lootSec, "Loot nodes", "AutoLoot_Nodes")
