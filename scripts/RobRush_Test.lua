@@ -1,4 +1,4 @@
---[[ Zentynal | Rob Rush TEST v7 (Plus + Farm tab, farm finishes multi-step loot)
+--[[ Zentynal | Rob Rush TEST v8 (Plus + Farm tab, glide movement instead of instant teleport)
 	Downloads your current Rob Rush script, adds a new "Farm" tab (auto mask, auto loot, auto farm, door opening, bag/cash/tool checks), then runs it as one script.
 	Nothing is changed in the zen repo. If the script layout changes and an anchor is missing, it stops with a clear error.
 ]]
@@ -20,7 +20,7 @@ end
 -- 1) config defaults (saved with the profile)
 splice("Prompt_Instant = false, Prompt_ReachMult = 1,", [==[
     AutoLoot_Enabled = false, AutoLoot_Nodes = true, AutoLoot_Cash = true, AutoLoot_Bags = true, AutoLoot_Cargo = false, AutoLoot_Reach = 12, AutoLoot_Delay = 0.4,
-    AutoFarm_Enabled = false, AutoFarm_Range = 400, AutoFarm_TP = true, AutoMask_Enabled = false,
+    AutoFarm_Enabled = false, AutoFarm_Range = 400, AutoFarm_TP = true, AutoFarm_TPSpeed = 40, AutoMask_Enabled = false,
     Farm_Doors = true, Farm_BagGuard = true, Farm_CashGuard = true, Farm_ToolGuard = true, Farm_Safes = true, Farm_MinFree = 1, Farm_Debug = false,]==], true)
 
 -- 2) logic, placed before the mobile gui block
@@ -165,7 +165,8 @@ local function allowed(e)
 end
 
 -- Hold prompts (Steal/Break/Search) need the full hold time. Stay still until it ends.
--- pin (optional CFrame): keep the character at this spot for the whole hold so it never drifts out of range
+-- pin (optional CFrame): spot where the hold started. If the server moves us away from it, the hold is stopped
+-- (re-teleporting here made the server pull us back and forth).
 local function activate(p, pin)
     if lootBusy then return end
     local hold = p.HoldDuration or 0
@@ -182,10 +183,11 @@ local function activate(p, pin)
                 if pin then
                     local c = LocalPlayer.Character
                     local r = c and c:FindFirstChild("HumanoidRootPart")
-                    if r and (r.Position - pin.Position).Magnitude > 1.5 then
-                        r.AssemblyLinearVelocity = Vector3.zero
-                        r.CFrame = pin
+                    if r and (r.Position - pin.Position).Magnitude > 6 then
+                        dbg("hold stopped: moved away from loot")
+                        break
                     end
+                    if r then r.AssemblyLinearVelocity = Vector3.zero end
                 end
                 task.wait(0.05)
             end
@@ -263,6 +265,46 @@ local function approach(root, pos)
     root.CFrame = CFrame.new(pos + Vector3.new(0, 3, 0))
     return root.CFrame
 end
+-- The server pulls you back after an instant teleport. Glide there in small steps at a set speed instead.
+-- Returns true when we arrived and stayed there. If the server pulls us back, the speed is lowered for next time.
+local glideCut = nil
+local function travel(root, pos)
+    local char = root.Parent
+    if not char then return false end
+    local goal = pos + Vector3.new(0, 3, 0)
+    local speed = math.clamp(tonumber(Config.AutoFarm_TPSpeed) or 40, 10, 200)
+    if glideCut then speed = math.min(speed, glideCut) end
+    local parts = {}
+    for _, d in ipairs(char:GetDescendants()) do
+        if d:IsA("BasePart") and d.CanCollide then parts[#parts + 1] = d end
+    end
+    local pulled = false
+    local last = root.Position
+    local t0 = tick()
+    while root.Parent and (goal - root.Position).Magnitude > 1 do
+        if not Config.AutoFarm_Enabled or tick() - t0 > 40 then break end
+        local dt = RunService.Heartbeat:Wait()
+        if (root.Position - last).Magnitude > 12 then pulled = true; break end
+        local delta = goal - root.Position
+        local stepLen = math.min(delta.Magnitude, speed * dt)
+        for _, b in ipairs(parts) do b.CanCollide = false end
+        root.AssemblyLinearVelocity = Vector3.zero
+        root.CFrame = CFrame.new(root.Position + delta.Unit * stepLen)
+        last = root.Position
+    end
+    for _, b in ipairs(parts) do if b.Parent then b.CanCollide = true end end
+    root.AssemblyLinearVelocity = Vector3.zero
+    if not pulled then
+        task.wait(0.35)
+        pulled = (goal - root.Position).Magnitude > 8
+    end
+    if pulled then
+        glideCut = math.max(16, math.floor(speed * 0.7))
+        dbg("pulled back by the server, glide speed now", glideCut)
+        return false
+    end
+    return true
+end
 -- opens closed doors near a spot. returns true if it tried at least one door.
 local function openDoorsNear(root, around, radius)
     local now = tick()
@@ -272,7 +314,7 @@ local function openDoorsNear(root, around, radius)
         if dpos and (dpos - around).Magnitude <= radius and (doorCool[dp] or 0) < now then
             doorCool[dp] = now + 20
             dbg("opening door", dp:GetFullName(), dp.ActionText)
-            approach(root, dpos)
+            if not travel(root, dpos) then return tried end
             task.wait(0.25)
             pcall(function()
                 if (dp.HoldDuration or 0) > 0 then
@@ -358,7 +400,9 @@ local function farmStep()
             if not pos then farmCur = nil; return end
             local reach = math.min(p.MaxActivationDistance, 10)
             if (pos - root.Position).Magnitude > reach - 1 then
-                if Config.AutoFarm_TP then farmCur.pin = approach(root, pos); task.wait(0.2) else hum:MoveTo(pos); return end
+                if not Config.AutoFarm_TP then hum:MoveTo(pos); return end
+                if not travel(root, pos) then farmCur = nil; return end
+                farmCur.pin = root.CFrame
             end
             farmCur.steps = farmCur.steps + 1
             activate(p, Config.AutoFarm_TP and farmCur.pin or nil)
@@ -381,10 +425,15 @@ local function farmStep()
     local pos = lootPromptPos(p)
     if not pos then return end
     dbg("target", p:GetFullName(), "enabled", p.Enabled, "hold", p.HoldDuration)
-    local pin = nil
+    local pin = Config.AutoFarm_TP and root.CFrame or nil
     -- go there
     if (pos - root.Position).Magnitude > math.min(p.MaxActivationDistance, 10) - 1 then
-        if Config.AutoFarm_TP then pin = approach(root, pos) else hum:MoveTo(pos) end
+        if Config.AutoFarm_TP then
+            if not travel(root, pos) then farmSkip[p] = now + 4; return end
+            pin = root.CFrame
+        else
+            hum:MoveTo(pos)
+        end
         local t0 = tick()
         while not Config.AutoFarm_TP and tick() - t0 < 12 and (lootPromptPos(p) or pos) and ((lootPromptPos(p) or pos) - root.Position).Magnitude > 8 and Config.AutoFarm_Enabled do
             task.wait(0.2)
@@ -396,7 +445,10 @@ local function farmStep()
     local blocked = (not p.Enabled) or sightBlocked(root, char, p, pos)
     if blocked and Config.Farm_Doors then
         if openDoorsNear(root, pos, 45) then
-            pin = approach(root, pos)
+            if Config.AutoFarm_TP then
+                if not travel(root, pos) then farmSkip[p] = now + 4; return end
+                pin = root.CFrame
+            end
             task.wait(0.4)
             blocked = (not p.Enabled) or sightBlocked(root, char, p, pos)
         end
@@ -453,7 +505,8 @@ local farmMain = FarmTab:Section("Money farm", "Left")
 farmMain:Label("Turn on Auto mask first. Loot that pays well needs you to be a Criminal.")
 toggle(farmMain, "Auto mask (become criminal)", "AutoMask_Enabled")
 toggle(farmMain, "Auto farm (go to loot and take it)", "AutoFarm_Enabled")
-toggle(farmMain, "Teleport to loot (off = walk)", "AutoFarm_TP")
+toggle(farmMain, "Glide to loot (off = walk)", "AutoFarm_TP")
+slider(farmMain, "Glide speed (studs/s, lower if pulled back)", "AutoFarm_TPSpeed", 16, 150, 1)
 toggle(farmMain, "Auto loot (only what is in reach)", "AutoLoot_Enabled")
 slider(farmMain, "Farm range (studs)", "AutoFarm_Range", 50, 1500, 10)
 
