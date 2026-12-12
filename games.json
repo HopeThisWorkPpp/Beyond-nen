@@ -114,6 +114,16 @@
       "description": "Auto grow, auto farm, pets, upgrades, rebirth, teleports, auto sell and webhook."
     },
     {
+      "name": "Burn Every Pixel",
+      "place_id": 80334177393114,
+      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/BurnEveryPixel",
+      "premium": false,
+      "status": "online",
+      "version": "1.0.0",
+      "updated": "2026-12-11",
+      "description": "Auto burn, auto move, infinite fuel, boss and goblin handling, abilities, upgrades, rebirth, rewards and webhook."
+    },
+    {
       "name": "More games soon",
       "tag": "Suggest a game",
       "place_id": null,
