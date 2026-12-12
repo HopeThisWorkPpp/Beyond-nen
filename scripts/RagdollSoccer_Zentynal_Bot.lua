@@ -1,15 +1,14 @@
 --[[
 	Zentynal | Ragdoll Soccer  (bot-match build)
-	Every feature here only runs while MatchLink.isLocal() is true (bot / practice matches the client simulates itself).
-	In a public server it does nothing.
-	UNVERIFIED: kick key, goal part names. Use the Probe button, then send me the printed output.
+	Auto shoot only runs while MatchLink.isLocal() is true (bot / practice matches the client simulates itself).
+	Goal markers and the Probe work in any match (information only).
+	UNVERIFIED: kick key, goal part names. Use the Probe button; the output is printed and copied to your clipboard.
 ]]
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local RS = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
-local UIS = game:GetService("UserInputService")
 local VIM = game:GetService("VirtualInputManager")
 local LocalPlayer = Players.LocalPlayer
 
@@ -28,10 +27,8 @@ folder.Name = "ZentynalBot"
 folder.Parent = (type(gethui) == "function" and gethui()) or game:GetService("CoreGui")
 
 local function myModel() return LocalPlayer.Character or workspace:FindFirstChild(LocalPlayer.Name) end
-local function mannequins() return CollectionService:GetTagged("MannequinCharacter") end
 local function rootOf(m) return m and (m:FindFirstChild("Pelvis") or m:FindFirstChild("HumanoidRootPart") or m:FindFirstChildWhichIsA("BasePart", true)) end
 
--- goals: parts/models carrying a NetName attribute (seen in World module), fallback: names containing "goal"
 local function findGoals()
 	local out = {}
 	for _, d in ipairs(workspace:GetDescendants()) do
@@ -46,7 +43,7 @@ local marks = {}
 local function refreshGoals()
 	for _, h in pairs(marks) do pcall(function() h:Destroy() end) end
 	marks = {}
-	if not (S.GoalMarkers and isBot()) then return end
+	if not S.GoalMarkers then return end
 	for _, g in ipairs(findGoals()) do
 		local h = Instance.new("Highlight")
 		h.Adornee = g
@@ -65,9 +62,7 @@ local function enemyGoalPos(me)
 	local best, bd
 	local r = rootOf(me)
 	if not r then return nil end
-	local goals = findGoals()
-	-- the enemy goal is the far one; pick farthest from my own keeper side approximation: farthest from me is wrong when close, so use team attr if present
-	for _, g in ipairs(goals) do
+	for _, g in ipairs(findGoals()) do
 		local p = g:IsA("Model") and g:GetPivot().Position or g.Position
 		local t = g:GetAttribute("Team")
 		if t ~= nil and t ~= me:GetAttribute("Team") then return p end
@@ -92,9 +87,10 @@ local conn = RunService.Heartbeat:Connect(function()
 	busy, lastShot = true, os.clock()
 	task.spawn(function()
 		local key = S.KickKey
+		local cam = workspace.CurrentCamera
 		local function send(down)
 			if key == "MouseButton1" then
-				VIM:SendMouseButtonEvent(workspace.CurrentCamera.ViewportSize.X / 2, workspace.CurrentCamera.ViewportSize.Y / 2, 0, down, game, 0)
+				VIM:SendMouseButtonEvent(cam.ViewportSize.X / 2, cam.ViewportSize.Y / 2, 0, down, game, 0)
 			else
 				VIM:SendKeyEvent(down, Enum.KeyCode[key], false, game)
 			end
@@ -107,42 +103,55 @@ local conn = RunService.Heartbeat:Connect(function()
 end)
 
 local function probe()
-	print("=== Zentynal probe ===")
-	print("MatchLink loaded:", MatchLink ~= nil, "isLocal:", isBot(), "name:", MatchLink and MatchLink.localName and MatchLink.localName())
-	local me = myModel()
-	if me then for k, v in pairs(me:GetAttributes()) do print("me attr", k, v) end end
-	for _, g in ipairs(findGoals()) do print("goal?", g:GetFullName(), g.ClassName, g:GetAttribute("NetName"), g:GetAttribute("Team")) end
-	for k, v in pairs(workspace:GetAttributes()) do print("workspace attr", k, v) end
-	local ps = LocalPlayer:FindFirstChild("PlayerScripts")
-	local pg = LocalPlayer:FindFirstChild("PlayerGui")
-	if pg then for _, d in ipairs(pg:GetDescendants()) do if d.Name == "KickTools" or d.Name == "KickMeter" then print("gui", d:GetFullName()) end end end
-	for _, d in ipairs(LocalPlayer:GetDescendants()) do
-		if d:IsA("InputBinding") or d:GetAttribute("DefaultKeyCode") ~= nil then print("binding", d:GetFullName(), d:GetAttribute("DefaultKeyCode"), d:GetAttribute("Key")) end
+	local lines = {}
+	local function log(...)
+		local t = table.pack(...)
+		for i = 1, t.n do t[i] = tostring(t[i]) end
+		lines[#lines + 1] = table.concat(t, " ")
 	end
-	print("=== end probe ===")
+	log("=== Zentynal probe ===")
+	log("MatchLink loaded:", MatchLink ~= nil, "isLocal:", isBot(), "name:", MatchLink and MatchLink.localName and MatchLink.localName())
+	local me = myModel()
+	if me then for k, v in pairs(me:GetAttributes()) do log("me attr", k, v) end end
+	for _, g in ipairs(findGoals()) do log("goal?", g:GetFullName(), g.ClassName, g:GetAttribute("NetName"), g:GetAttribute("Team")) end
+	for k, v in pairs(workspace:GetAttributes()) do log("workspace attr", k, v) end
+	local pg = LocalPlayer:FindFirstChild("PlayerGui")
+	if pg then for _, d in ipairs(pg:GetDescendants()) do if d.Name == "KickTools" or d.Name == "KickMeter" then log("gui", d:GetFullName()) end end end
+	for _, d in ipairs(LocalPlayer:GetDescendants()) do
+		if d:IsA("InputBinding") or d:GetAttribute("DefaultKeyCode") ~= nil then log("binding", d:GetFullName(), d:GetAttribute("DefaultKeyCode"), d:GetAttribute("Key")) end
+	end
+	log("=== end probe ===")
+	local text = table.concat(lines, "\n")
+	print(text)
+	local clip = setclipboard or toclipboard or (syn and syn.write_clipboard)
+	if clip then
+		local ok = pcall(clip, text)
+		window_notify = ok and "Probe copied to clipboard." or "Clipboard copy failed. See F9 console."
+	else
+		window_notify = "Your executor has no clipboard function. See F9 console."
+	end
+	return window_notify
 end
 
 local window = Hub.Create({ Game = "Ragdoll Soccer (Bot)", Supported = true })
 window:AddGroup("Ragdoll Soccer")
 local tab = window:AddTab("Bot Match", "Bot Match")
-local sec = tab:Section("Bot match only", "Left")
-sec:Label("Features run only in local (bot) matches. Public servers are untouched.")
+local sec = tab:Section("Match tools", "Left")
+sec:Label("Auto shoot runs only in local (bot) matches. Markers and Probe work anywhere.")
 sec:Toggle({ Text = "Goal markers", Default = S.GoalMarkers, Callback = function(v) S.GoalMarkers = v; refreshGoals() end })
-sec:Toggle({ Text = "Auto shoot", Default = S.AutoShoot, Callback = function(v) S.AutoShoot = v end })
+sec:Toggle({ Text = "Auto shoot (bot matches only)", Default = S.AutoShoot, Callback = function(v) S.AutoShoot = v end })
 sec:Slider({ Text = "Shoot range", Min = 20, Max = 200, Default = S.ShootRange, Increment = 5, Callback = function(v) S.ShootRange = v end })
 sec:Slider({ Text = "Hold time (s)", Min = 0.1, Max = 1.5, Default = S.HoldTime, Increment = 0.05, Callback = function(v) S.HoldTime = v end })
 sec:Dropdown({ Text = "Kick input", Options = { "MouseButton1", "E", "F", "Q", "R", "Space" }, Default = S.KickKey, Callback = function(v) S.KickKey = v end })
-sec:Button({ Text = "Probe (prints to F9 console)", Callback = probe })
+sec:Button({ Text = "Probe (copies to clipboard + F9)", Callback = function()
+	local msg = probe()
+	pcall(function() window:Notify({ Title = "Probe", Content = msg, Duration = 5 }) end)
+end })
 Hub.AddSettings(window)
 
-local lastLocal = nil
-local poll = RunService.Heartbeat:Connect(function()
-	local now = isBot()
-	if now ~= lastLocal then lastLocal = now; refreshGoals() end
-end)
+refreshGoals()
 
 ENV.ZentynalBotCleanup = function()
 	pcall(function() conn:Disconnect() end)
-	pcall(function() poll:Disconnect() end)
 	pcall(function() folder:Destroy() end)
 end
