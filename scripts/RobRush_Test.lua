@@ -1,4 +1,4 @@
---[[ Zentynal | Rob Rush TEST (Plus + Auto farm)
+--[[ Zentynal | Rob Rush TEST v2 (Plus + Auto farm)
 	Downloads your current Rob Rush script, adds Auto loot + Auto farm to the Car tab, then runs it as one script.
 	Nothing is changed in the zen repo. If the script layout changes and an anchor is missing, it stops with a clear error.
 ]]
@@ -25,6 +25,15 @@ splice("Prompt_Instant = false, Prompt_ReachMult = 1,", [==[
 splice('local mobileGui = Instance.new("ScreenGui")', [==[
 local lootPrompts, lootScanT, lootFired = {}, 0, setmetatable({}, { __mode = "k" })
 local function lootKind(p)
+    if p.Name == "RRLootPrompt" then
+        local o = p.Parent
+        for _ = 1, 6 do
+            if not o or o == workspace then break end
+            if o.Name:find("Cash") then return "AutoLoot_Cash" end
+            o = o.Parent
+        end
+        return "AutoLoot_Nodes"
+    end
     local o = p.Parent
     for _ = 1, 5 do
         if not o or o == workspace then break end
@@ -53,6 +62,10 @@ local function scanLootPrompts()
     scan(workspace:FindFirstChild("RRCargo"))
     lootPrompts = list
 end
+local function ensureScan()
+    local now = tick()
+    if now - lootScanT > 2 then lootScanT = now; pcall(scanLootPrompts) end
+end
 local function lootPromptPos(p)
     local a = p.Parent
     if a:IsA("Attachment") then return a.WorldPosition end
@@ -60,45 +73,64 @@ local function lootPromptPos(p)
     if a:IsA("Model") then return a:GetPivot().Position end
     return nil
 end
+local function activate(p)
+    pcall(fireproximityprompt, p)
+    if p.HoldDuration > 0 then
+        task.spawn(function()
+            task.wait(0.25)
+            if p.Parent and p.Enabled then
+                pcall(function()
+                    p:InputHoldBegin()
+                    task.wait(p.HoldDuration + 0.1)
+                    p:InputHoldEnd()
+                end)
+            end
+        end)
+    end
+end
 bind(RunService.Heartbeat, function()
     if not Config.AutoLoot_Enabled or type(fireproximityprompt) ~= "function" then return end
+    ensureScan()
     local now = tick()
-    if now - lootScanT > 2 then lootScanT = now; pcall(scanLootPrompts) end
     local char = LocalPlayer.Character
     local root = char and char:FindFirstChild("HumanoidRootPart")
     if not root then return end
     for _, e in ipairs(lootPrompts) do
         local p = e.p
-        if p.Parent and p.Enabled and Config[e.k] and (not lootFired[p] or now - lootFired[p] >= Config.AutoLoot_Delay + 0.6) then
+        if p.Parent and p.Enabled and Config[e.k] and (not lootFired[p] or now - lootFired[p] >= Config.AutoLoot_Delay + 1.2) then
             local pos = lootPromptPos(p)
             if pos and (pos - root.Position).Magnitude <= math.min(p.MaxActivationDistance, Config.AutoLoot_Reach) then
                 lootFired[p] = now
-                pcall(fireproximityprompt, p)
+                activate(p)
                 return
             end
         end
     end
 end)
 
-local farmTarget
+local farmTarget, farmSince = nil, 0
+local farmSkip = setmetatable({}, { __mode = "k" })
 bind(RunService.Heartbeat, function()
     if not Config.AutoFarm_Enabled then return end
+    ensureScan()
+    local now = tick()
     local char = LocalPlayer.Character
     local root = char and char:FindFirstChild("HumanoidRootPart")
     local hum = char and char:FindFirstChildOfClass("Humanoid")
     if not root or not hum or hum.Health <= 0 then return end
     if farmTarget and (not farmTarget.p.Parent or not farmTarget.p.Enabled) then farmTarget = nil end
+    if farmTarget and now - farmSince > 25 then farmSkip[farmTarget.p] = now + 90; farmTarget = nil end
     if not farmTarget then
         local best, bd = nil, Config.AutoFarm_Range
         for _, e in ipairs(lootPrompts) do
             local p = e.p
-            if p.Parent and p.Enabled and Config[e.k] then
+            if p.Parent and p.Enabled and Config[e.k] and (farmSkip[p] or 0) < now then
                 local pos = lootPromptPos(p)
                 local d = pos and (pos - root.Position).Magnitude
                 if d and d < bd then best, bd = e, d end
             end
         end
-        farmTarget = best
+        farmTarget, farmSince = best, now
     end
     if farmTarget then
         local pos = lootPromptPos(farmTarget.p)
