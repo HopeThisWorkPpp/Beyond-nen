@@ -1,5 +1,5 @@
---[[ Zentynal | Rob Rush TEST v5 (Plus + Auto farm + Auto mask + Teleport + Hold + Drill)
-	Downloads your current Rob Rush script, adds Auto loot / Auto farm / Auto mask to the Car tab, then runs it as one script.
+--[[ Zentynal | Rob Rush TEST v6 (Plus + Farm tab)
+	Downloads your current Rob Rush script, adds a new "Farm" tab (auto mask, auto loot, auto farm, door opening, bag/cash/tool checks), then runs it as one script.
 	Nothing is changed in the zen repo. If the script layout changes and an anchor is missing, it stops with a clear error.
 ]]
 
@@ -19,12 +19,84 @@ end
 
 -- 1) config defaults (saved with the profile)
 splice("Prompt_Instant = false, Prompt_ReachMult = 1,", [==[
-    AutoLoot_Enabled = false, AutoLoot_Nodes = true, AutoLoot_Cash = true, AutoLoot_Bags = true, AutoLoot_Cargo = false, AutoLoot_Reach = 12, AutoLoot_Delay = 0.4, AutoFarm_Enabled = false, AutoFarm_Range = 250, AutoFarm_TP = true, AutoMask_Enabled = false,]==], true)
+    AutoLoot_Enabled = false, AutoLoot_Nodes = true, AutoLoot_Cash = true, AutoLoot_Bags = true, AutoLoot_Cargo = false, AutoLoot_Reach = 12, AutoLoot_Delay = 0.4,
+    AutoFarm_Enabled = false, AutoFarm_Range = 400, AutoFarm_TP = true, AutoMask_Enabled = false,
+    Farm_Doors = true, Farm_BagGuard = true, Farm_CashGuard = true, Farm_ToolGuard = true, Farm_Safes = true, Farm_MinFree = 1, Farm_Debug = false,]==], true)
 
 -- 2) logic, placed before the mobile gui block
 splice('local mobileGui = Instance.new("ScreenGui")', [==[
+;(function()
+local CollectionService = game:GetService("CollectionService")
+local rsvc = game:GetService("ReplicatedStorage")
 local lootPrompts, lootScanT, lootFired = {}, 0, setmetatable({}, { __mode = "k" })
 local lootBusy = false
+local function dbg(...)
+    if Config.Farm_Debug then print("[Farm]", ...) end
+end
+
+-- ===== game data (the game's own Loot module, with a safe fallback) =====
+local LootMod
+pcall(function()
+    local rc = rsvc:FindFirstChild("RobRushCharacter")
+    local m = rc and rc:FindFirstChild("Loot")
+    if m then LootMod = require(m) end
+end)
+local CASH_CAP = (LootMod and LootMod.CASH_CAPACITY) or 50000
+local function attr(name)
+    local v = LocalPlayer:GetAttribute(name)
+    if v == nil and LocalPlayer.Character then v = LocalPlayer.Character:GetAttribute(name) end
+    return v
+end
+local function decodeInv(raw)
+    if LootMod and LootMod.decode then
+        local ok, a, n, c = pcall(LootMod.decode, raw)
+        if ok then return a, n, c end
+    end
+    local names, counts, n = {}, {}, 0
+    for v in (tostring(raw or "") .. ","):gmatch("([^,]*),") do
+        n = n + 1
+        if v ~= "" then
+            local nm, ct = v:match("^(.-)%*(%d+)$")
+            names[n] = nm or v
+            counts[n] = tonumber(ct)
+        end
+    end
+    return names, n, counts
+end
+-- returns used slots, total slots, and a name -> count table. total is 0 when unknown.
+local function bagInfo()
+    local raw = attr("RRInv")
+    if raw == nil then return 0, 0, {} end
+    local names, n, counts = decodeInv(raw)
+    local used, have = 0, {}
+    for i = 1, n do
+        if names[i] then
+            used = used + 1
+            have[names[i]] = (have[names[i]] or 0) + (counts[i] or 1)
+        end
+    end
+    return used, n, have
+end
+local function bagFull()
+    local used, total = bagInfo()
+    return total > 0 and (total - used) < math.max(1, Config.Farm_MinFree or 1)
+end
+local function cashFull()
+    return (tonumber(attr("RRDirtyCash")) or 0) >= CASH_CAP - 100
+end
+-- Tools the game needs for special prompts (Mini Drill for safes, etc.)
+local TOOL_FOR = {
+    RRDrill = { "mini_drill_1", "drill_1" },
+}
+local function haveTool(ids)
+    local _, _, have = bagInfo()
+    for _, id in ipairs(ids) do
+        if (have[id] or 0) > 0 then return true end
+    end
+    return false
+end
+
+-- ===== finding loot =====
 local function lootKind(p)
     -- RRDrill = "Place Mini Drill" on safes (only enabled when you own a Mini Drill)
     if p.Name == "RRLootPrompt" or p.Name == "RRDrill" then
@@ -34,6 +106,7 @@ local function lootKind(p)
             if o.Name:find("Cash") then return "AutoLoot_Cash" end
             o = o.Parent
         end
+        if p.Name == "RRDrill" then return "Farm_Safes" end
         return "AutoLoot_Nodes"
     end
     local o = p.Parent
@@ -70,11 +143,27 @@ local function ensureScan()
 end
 local function lootPromptPos(p)
     local a = p.Parent
+    if not a then return nil end
     if a:IsA("Attachment") then return a.WorldPosition end
     if a:IsA("BasePart") then return a.Position end
     if a:IsA("Model") then return a:GetPivot().Position end
     return nil
 end
+-- is the prompt allowed by the smart checks? (bag room, cash room, tool owned)
+local function allowed(e)
+    local p, k = e.p, e.k
+    if k == "AutoLoot_Cash" then
+        if Config.Farm_CashGuard and cashFull() then return false end
+    else
+        if Config.Farm_BagGuard and bagFull() then return false end
+    end
+    if Config.Farm_ToolGuard then
+        local need = TOOL_FOR[p.Name]
+        if need and not haveTool(need) then return false end
+    end
+    return true
+end
+
 -- Hold prompts (Steal/Break/Search) need the full hold time. Stay still until it ends.
 local function activate(p)
     if lootBusy then return end
@@ -96,6 +185,98 @@ local function activate(p)
         lootBusy = false
     end)
 end
+
+-- ===== doors =====
+-- Doors are tagged RRDoor (swing) or RRMovable (slide/hinge). The game blocks a loot prompt while a closed door is between you and it.
+local doorCool = setmetatable({}, { __mode = "k" })
+local function doorPrompts()
+    local list = {}
+    local seen = {}
+    local function add(p)
+        if seen[p] or not p.Enabled then return end
+        local txt = string.lower((p.ActionText or "") .. " " .. (p.ObjectText or ""))
+        if txt:find("close") and not txt:find("open") then return end
+        seen[p] = true
+        list[#list + 1] = p
+    end
+    for _, tag in ipairs({ "RRDoor", "RRMovable" }) do
+        for _, inst in ipairs(CollectionService:GetTagged(tag)) do
+            if inst:GetAttribute("RROpen") ~= true then
+                for _, d in ipairs(inst:GetDescendants()) do
+                    if d:IsA("ProximityPrompt") then add(d) end
+                end
+                if inst.Parent then
+                    for _, d in ipairs(inst.Parent:GetChildren()) do
+                        if d:IsA("ProximityPrompt") then add(d) end
+                    end
+                end
+            end
+        end
+    end
+    local map = workspace:FindFirstChild("LootyMap")
+    if map then
+        for _, d in ipairs(map:GetDescendants()) do
+            if d:IsA("ProximityPrompt") and not lootKind(d) then
+                local t = string.lower(d.ActionText or "")
+                if t == "open" or t:find("^open ") then add(d) end
+            end
+        end
+    end
+    return list
+end
+local function sightBlocked(root, char, p, pos)
+    local head = char:FindFirstChild("Head") or root
+    local ignore = { char }
+    local target = p.Parent
+    local rp = RaycastParams.new()
+    rp.FilterType = Enum.RaycastFilterType.Exclude
+    rp.RespectCanCollide = true
+    local origin = head.Position
+    for _ = 1, 5 do
+        rp.FilterDescendantsInstances = ignore
+        local dir = pos - origin
+        local r = workspace:Raycast(origin, dir, rp)
+        if not r then return false end
+        local hit = r.Instance
+        if target and (hit == target or hit:IsDescendantOf(target) or (target.Parent and hit:IsDescendantOf(target.Parent))) then return false end
+        if hit.Transparency >= 0.95 or not hit.CanCollide then
+            ignore[#ignore + 1] = hit
+        else
+            return true, hit
+        end
+    end
+    return true
+end
+local function approach(root, pos)
+    root.AssemblyLinearVelocity = Vector3.zero
+    root.CFrame = CFrame.new(pos + Vector3.new(0, 3, 0))
+end
+-- opens closed doors near a spot. returns true if it tried at least one door.
+local function openDoorsNear(root, around, radius)
+    local now = tick()
+    local tried = false
+    for _, dp in ipairs(doorPrompts()) do
+        local dpos = lootPromptPos(dp)
+        if dpos and (dpos - around).Magnitude <= radius and (doorCool[dp] or 0) < now then
+            doorCool[dp] = now + 20
+            dbg("opening door", dp:GetFullName(), dp.ActionText)
+            approach(root, dpos)
+            task.wait(0.25)
+            pcall(function()
+                if (dp.HoldDuration or 0) > 0 then
+                    dp:InputHoldBegin(); task.wait(dp.HoldDuration + 0.2); dp:InputHoldEnd()
+                else
+                    fireproximityprompt(dp)
+                end
+            end)
+            task.wait(0.7)
+            tried = true
+        end
+    end
+    return tried
+end
+
+-- ===== auto loot (only prompts already in reach) =====
 bind(RunService.Heartbeat, function()
     if not Config.AutoLoot_Enabled or type(fireproximityprompt) ~= "function" or lootBusy then return end
     ensureScan()
@@ -105,7 +286,7 @@ bind(RunService.Heartbeat, function()
     if not root then return end
     for _, e in ipairs(lootPrompts) do
         local p = e.p
-        if p.Parent and p.Enabled and Config[e.k] and (not lootFired[p] or now - lootFired[p] >= Config.AutoLoot_Delay + 1.5) then
+        if p.Parent and p.Enabled and Config[e.k] ~= false and (not lootFired[p] or now - lootFired[p] >= Config.AutoLoot_Delay + 1.5) and allowed(e) then
             local pos = lootPromptPos(p)
             if pos and (pos - root.Position).Magnitude <= math.min(p.MaxActivationDistance, Config.AutoLoot_Reach) then
                 lootFired[p] = now
@@ -116,54 +297,80 @@ bind(RunService.Heartbeat, function()
     end
 end)
 
-local farmTarget, farmSince, farmTped = nil, 0, false
+-- ===== auto farm =====
 local farmSkip = setmetatable({}, { __mode = "k" })
-bind(RunService.Heartbeat, function()
-    if not Config.AutoFarm_Enabled then return end
+local farmTries = setmetatable({}, { __mode = "k" })
+local farmNote = 0
+local function farmNotify(msg)
+    if tick() - farmNote > 20 then farmNote = tick(); Notify("Farm", msg, "info") end
+end
+local function farmStep()
     ensureScan()
     local now = tick()
     local char = LocalPlayer.Character
     local root = char and char:FindFirstChild("HumanoidRootPart")
     local hum = char and char:FindFirstChildOfClass("Humanoid")
-    if not root or not hum or hum.Health <= 0 then return end
-    if lootBusy then farmSince = now; return end -- holding a prompt: do not move
-    if farmTarget and (not farmTarget.p.Parent or not farmTarget.p.Enabled) then farmTarget = nil end
-    if farmTarget and now - farmSince > 10 then farmSkip[farmTarget.p] = now + 90; farmTarget = nil end
-    if not farmTarget then
-        local best, bd = nil, Config.AutoFarm_Range
-        for _, e in ipairs(lootPrompts) do
-            local p = e.p
-            if p.Parent and p.Enabled and Config[e.k] and (farmSkip[p] or 0) < now then
-                local pos = lootPromptPos(p)
-                local d = pos and (pos - root.Position).Magnitude
-                if d and d < bd then best, bd = e, d end
-            end
+    if not root or not hum or hum.Health <= 0 or lootBusy then return end
+    if Config.Farm_BagGuard and bagFull() then farmNotify("Bag is full. Sell at a Fence, then the farm continues."); return end
+    -- pick the nearest allowed target
+    local best, bd = nil, Config.AutoFarm_Range
+    for _, e in ipairs(lootPrompts) do
+        local p = e.p
+        if p.Parent and Config[e.k] ~= false and (farmSkip[p] or 0) < now and allowed(e) then
+            local pos = lootPromptPos(p)
+            local d = pos and (pos - root.Position).Magnitude
+            if d and d < bd and (p.Enabled or Config.Farm_Doors) then best, bd = e, d end
         end
-        farmTarget, farmSince, farmTped = best, now, false
     end
-    if farmTarget then
-        local pos = lootPromptPos(farmTarget.p)
-        if pos then
-            if Config.AutoFarm_TP then
-                if not farmTped then
-                    farmTped = true
-                    root.AssemblyLinearVelocity = Vector3.zero
-                    root.CFrame = CFrame.new(pos + Vector3.new(0, 3, 0))
-                end
-            else
-                hum:MoveTo(pos)
-            end
+    if not best then return end
+    local p = best.p
+    local pos = lootPromptPos(p)
+    if not pos then return end
+    dbg("target", p:GetFullName(), "enabled", p.Enabled, "hold", p.HoldDuration)
+    -- go there
+    if (pos - root.Position).Magnitude > math.min(p.MaxActivationDistance, 10) then
+        if Config.AutoFarm_TP then approach(root, pos) else hum:MoveTo(pos) end
+        local t0 = tick()
+        while not Config.AutoFarm_TP and tick() - t0 < 12 and (lootPromptPos(p) or pos) and ((lootPromptPos(p) or pos) - root.Position).Magnitude > 8 and Config.AutoFarm_Enabled do
+            task.wait(0.2)
+        end
+        task.wait(0.15)
+    end
+    if not p.Parent then return end
+    -- door check: prompt disabled or a wall between us and it
+    local blocked = (not p.Enabled) or sightBlocked(root, char, p, pos)
+    if blocked and Config.Farm_Doors then
+        if openDoorsNear(root, pos, 45) then
+            approach(root, pos)
+            task.wait(0.4)
+            blocked = (not p.Enabled) or sightBlocked(root, char, p, pos)
+        end
+    end
+    if not p.Enabled then
+        farmSkip[p] = now + 45
+        dbg("skip (prompt disabled)", p:GetFullName())
+        return
+    end
+    farmTries[p] = (farmTries[p] or 0) + 1
+    if farmTries[p] > 3 then farmSkip[p] = now + 90; farmTries[p] = nil; return end
+    activate(p)
+    farmSkip[p] = now + (p.HoldDuration or 0) + 3
+end
+task.spawn(function()
+    while task.wait(0.3) do
+        if Config.AutoFarm_Enabled and type(fireproximityprompt) == "function" then
+            local ok, err = pcall(farmStep)
+            if not ok then dbg("farm error", err) end
         end
     end
 end)
 
 -- Auto mask: same steps the game's own Mask key does (maskstart, wait for the bar, mask)
-local rs = game:GetService("ReplicatedStorage")
 task.spawn(function()
     while task.wait(1.5) do
         if Config.AutoMask_Enabled then
             pcall(function()
-                local rc = rs:FindFirstChild("RobRushCharacter")
+                local rc = rsvc:FindFirstChild("RobRushCharacter")
                 local ev = rc and rc:FindFirstChild("CharacterEvent")
                 local Roles = rc and require(rc:FindFirstChild("Roles"))
                 if not (ev and Roles) then return end
@@ -177,23 +384,43 @@ task.spawn(function()
         end
     end
 end)
+end)()
 ]==], false)
 
--- 3) UI section in the Car tab, before the Movement section
+-- 3) new Farm tab (tab is created next to the other tabs)
+splice('local ConfigTab    = Window:AddTab("Config", "Config")', [==[
+local FarmTab      = Window:AddTab("Farm", "Movement")
+]==], false)
+
+-- 4) Farm tab sections (placed before the Movement tab sections)
 splice("local moveSec", [==[
-local lootSec = CarTab:Section("Auto loot", "Right")
-lootSec:Label("Auto loot holds prompts in reach for their full time. Auto farm goes to the nearest loot. Auto mask makes you a criminal.")
-toggle(lootSec, "Auto mask (become criminal)", "AutoMask_Enabled")
-toggle(lootSec, "Auto loot", "AutoLoot_Enabled")
-toggle(lootSec, "Loot nodes", "AutoLoot_Nodes")
-toggle(lootSec, "Cash piles", "AutoLoot_Cash")
-toggle(lootSec, "Death bags", "AutoLoot_Bags")
-toggle(lootSec, "Cargo", "AutoLoot_Cargo")
-slider(lootSec, "Loot reach (studs)", "AutoLoot_Reach", 4, 30, 1)
-toggle(lootSec, "Auto farm (needs Auto loot on)", "AutoFarm_Enabled")
-toggle(lootSec, "Teleport to loot (off = walk)", "AutoFarm_TP")
-slider(lootSec, "Farm range (studs)", "AutoFarm_Range", 50, 1500, 10)
-slider(lootSec, "Delay between loots (s)", "AutoLoot_Delay", 0.1, 2, 0.1)
+local farmMain = FarmTab:Section("Money farm", "Left")
+farmMain:Label("Turn on Auto mask first. Loot that pays well needs you to be a Criminal.")
+toggle(farmMain, "Auto mask (become criminal)", "AutoMask_Enabled")
+toggle(farmMain, "Auto farm (go to loot and take it)", "AutoFarm_Enabled")
+toggle(farmMain, "Teleport to loot (off = walk)", "AutoFarm_TP")
+toggle(farmMain, "Auto loot (only what is in reach)", "AutoLoot_Enabled")
+slider(farmMain, "Farm range (studs)", "AutoFarm_Range", 50, 1500, 10)
+
+local farmWhat = FarmTab:Section("What to take", "Right")
+toggle(farmWhat, "Loot nodes (Steal / Search / Break)", "AutoLoot_Nodes")
+toggle(farmWhat, "Cash piles", "AutoLoot_Cash")
+toggle(farmWhat, "Safes (needs a Mini Drill)", "Farm_Safes")
+toggle(farmWhat, "Death bags", "AutoLoot_Bags")
+toggle(farmWhat, "Cargo", "AutoLoot_Cargo")
+
+local farmSmart = FarmTab:Section("Smart checks", "Left")
+farmSmart:Label("Skips loot you cannot take right now.")
+toggle(farmSmart, "Stop when bag is full", "Farm_BagGuard")
+slider(farmSmart, "Free bag slots to keep", "Farm_MinFree", 1, 6, 1)
+toggle(farmSmart, "Skip cash when cash is full", "Farm_CashGuard")
+toggle(farmSmart, "Skip loot that needs a tool you lack", "Farm_ToolGuard")
+
+local farmDoor = FarmTab:Section("Doors and timing", "Right")
+toggle(farmDoor, "Open closed doors first", "Farm_Doors")
+slider(farmDoor, "Loot reach (studs)", "AutoLoot_Reach", 4, 30, 1)
+slider(farmDoor, "Delay between loots (s)", "AutoLoot_Delay", 0.1, 2, 0.1)
+toggle(farmDoor, "Debug prints (F9 console)", "Farm_Debug")
 
 ]==], false)
 
