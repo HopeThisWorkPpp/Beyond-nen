@@ -1,6 +1,7 @@
 --[[
 	Zentynal | Ragdoll Soccer  (private-game build)
-	From the probe: Kick = MouseLeftButton, Curve = Q / E, goals = Workspace.Field_Roblox.Goal_East_Frame / Goal_West_Frame.
+	From the probes: Kick = MouseLeftButton, Curve = Q / E, goals = Workspace.Field_Roblox.Goal_East_Frame / Goal_West_Frame,
+	mobile shoot button = PlayerGui.GameUI.Mobile.Buttons.Shoot.
 	Auto shoot only fires at the ENEMY goal (own goal = the one next to your team's keeper).
 	PC: left click + Q/E curve key. Mobile: touches the on-screen shoot button (no mouse events, so the controls stay on touch).
 	Runs in bot matches, or anywhere if "Private game" is on. Use only where everyone present agreed.
@@ -69,7 +70,7 @@ local function refreshGoals()
 	end
 end
 
-local function ballOf() local b = workspace:FindFirstChild("Ball"); return b end
+local function ballOf() return workspace:FindFirstChild("Ball") end
 
 -- own team keeper / mates -------------------------------------------------
 local function teamKeeperPos(team)
@@ -91,7 +92,6 @@ local function enemyGoal(me)
 	local team = me:GetAttribute("Team")
 	local ref = teamKeeperPos(team)
 	if not ref then
-		-- fallback: average position of my team (including me)
 		local sum, n = Vector3.zero, 0
 		for _, m in ipairs(CollectionService:GetTagged("MannequinCharacter")) do
 			if m:GetAttribute("Team") == team then local r = rootOf(m); if r then sum += r.Position; n += 1 end end
@@ -112,15 +112,17 @@ end
 local function findShootButton()
 	local pg = LocalPlayer:FindFirstChild("PlayerGui")
 	if not pg then return nil end
-	local best
+	-- known path from probe2
+	local ui = pg:FindFirstChild("GameUI")
+	local mb = ui and ui:FindFirstChild("Mobile")
+	mb = mb and mb:FindFirstChild("Buttons")
+	local b = mb and mb:FindFirstChild("Shoot")
+	if b and b:IsA("GuiButton") and b.Visible and b.AbsoluteSize.X > 0 then return b end
+	if isMobile() then return nil end
 	for _, d in ipairs(pg:GetDescendants()) do
-		if d:IsA("GuiButton") and d.Visible and d.AbsoluteSize.X > 0 then
-			local n = string.lower(d.Name)
-			if string.find(n, "shoot") or string.find(n, "strike") then return d end
-			if not best and (n == "kick" or string.find(n, "kick")) and not string.find(n, "tool") and not string.find(n, "cancel") then best = d end
-		end
+		if d:IsA("GuiButton") and d.Visible and d.AbsoluteSize.X > 0 and d.Name == "Shoot" then return d end
 	end
-	return best
+	return nil
 end
 
 local function holdKick(hold, curveKey)
@@ -160,7 +162,6 @@ local conn = RunService.Heartbeat:Connect(function()
 	local flat = function(v) return Vector3.new(v.X, 0, v.Z) end
 	local toGoal = flat(enemy - r.Position)
 	if toGoal.Magnitude > S.ShootRange then return end
-	-- never shoot from the half closer to my own goal
 	if (own - r.Position).Magnitude < toGoal.Magnitude then return end
 	if S.RequireFacing then
 		local look = flat(workspace.CurrentCamera.CFrame.LookVector)
@@ -169,7 +170,6 @@ local conn = RunService.Heartbeat:Connect(function()
 		if ang > S.FacingAngle then return end
 	end
 
-	-- curve away from the keeper (keeper left of the shot line -> curve right)
 	local curveKey
 	if S.Curve and not isMobile() then
 		local side = 1
@@ -201,26 +201,12 @@ local function probe()
 		for i = 1, t.n do t[i] = tostring(t[i]) end
 		lines[#lines + 1] = table.concat(t, " ")
 	end
-	log("=== Zentynal probe 2 ===")
+	log("=== Zentynal probe 3 ===")
 	log("isLocal:", isBot(), "mobile:", isMobile())
 	local me = myModel()
-	if me then log("me team/role", me:GetAttribute("Team"), me:GetAttribute("Role")) end
-	local e, w = goalParts()
-	log("east", e and e:GetFullName(), posOf(e), "west", w and w:GetFullName(), posOf(w))
 	if me then
 		local en, own, kp = enemyGoal(me)
 		log("enemy goal at", en, "own goal at", own, "enemy keeper", kp)
-	end
-	local pg = LocalPlayer:FindFirstChild("PlayerGui")
-	if pg then
-		for _, d in ipairs(pg:GetDescendants()) do
-			if d:IsA("GuiButton") then
-				local n = string.lower(d.Name)
-				if string.find(n, "kick") or string.find(n, "shoot") or string.find(n, "strike") or string.find(n, "pass") or string.find(n, "curve") or string.find(n, "lob") then
-					log("button", d:GetFullName(), "visible", d.Visible, "size", d.AbsoluteSize)
-				end
-			end
-		end
 	end
 	local sb = findShootButton()
 	log("shoot button picked:", sb and sb:GetFullName())
