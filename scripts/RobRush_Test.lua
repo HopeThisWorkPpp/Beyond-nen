@@ -1,4 +1,4 @@
---[[ Zentynal | Rob Rush TEST v4 (Plus + Auto farm + Auto mask + Teleport + Hold)
+--[[ Zentynal | Rob Rush TEST v5 (Plus + Auto farm + Auto mask + Teleport + Hold + Drill)
 	Downloads your current Rob Rush script, adds Auto loot / Auto farm / Auto mask to the Car tab, then runs it as one script.
 	Nothing is changed in the zen repo. If the script layout changes and an anchor is missing, it stops with a clear error.
 ]]
@@ -26,7 +26,8 @@ splice('local mobileGui = Instance.new("ScreenGui")', [==[
 local lootPrompts, lootScanT, lootFired = {}, 0, setmetatable({}, { __mode = "k" })
 local lootBusy = false
 local function lootKind(p)
-    if p.Name == "RRLootPrompt" then
+    -- RRDrill = "Place Mini Drill" on safes (only enabled when you own a Mini Drill)
+    if p.Name == "RRLootPrompt" or p.Name == "RRDrill" then
         local o = p.Parent
         for _ = 1, 6 do
             if not o or o == workspace then break end
@@ -168,8 +169,9 @@ task.spawn(function()
                 if not (ev and Roles) then return end
                 if Roles.of(LocalPlayer) == Roles.CIVILIAN then
                     ev:FireServer("maskstart")
-                    task.wait((Roles.MASK_TIME or 2.5) + 0.3)
+                    task.wait((Roles.MASK_TIME or 3) + 0.3)
                     if Roles.of(LocalPlayer) == Roles.CIVILIAN then ev:FireServer("mask") end
+                    task.wait(5) -- game role change cooldown
                 end
             end)
         end
