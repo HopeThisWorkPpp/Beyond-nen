@@ -133,6 +133,20 @@
       "description": "Auto fish, auto sell, rewards, travel, ESP, player tools and more. Free and keyless."
     },
     {
+      "name": "Fight in a Town",
+      "place_id": 8839087061,
+      "place_ids": [
+        8839087061,
+        127277800547133
+      ],
+      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/FightInATown",
+      "premium": false,
+      "status": "online",
+      "version": "1.0.0",
+      "updated": "2026-12-11",
+      "description": "Anti knockback, anti stun, anti hit slow, auto dodge, fast attack, auto aim head, anti lag, free trick pass and movement boost."
+    },
+    {
       "name": "More games soon",
       "tag": "Suggest a game",
       "place_id": null,
