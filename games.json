@@ -124,6 +124,15 @@
       "description": "Auto burn, auto move, infinite fuel, boss and goblin handling, abilities, upgrades, rebirth, rewards and webhook."
     },
     {
+      "name": "Fisch",
+      "place_id": 16732694052,
+      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/Fisch",
+      "premium": false,
+      "status": "online",
+      "updated": "2026-12-12",
+      "description": "Auto fish, auto sell, rewards, travel, ESP, player tools and more. Free and keyless."
+    },
+    {
       "name": "More games soon",
       "tag": "Suggest a game",
       "place_id": null,
