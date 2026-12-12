@@ -1,5 +1,5 @@
---[[ Zentynal | Rob Rush TEST v2 (Plus + Auto farm)
-	Downloads your current Rob Rush script, adds Auto loot + Auto farm to the Car tab, then runs it as one script.
+--[[ Zentynal | Rob Rush TEST v3 (Plus + Auto farm + Auto mask + Teleport)
+	Downloads your current Rob Rush script, adds Auto loot / Auto farm / Auto mask to the Car tab, then runs it as one script.
 	Nothing is changed in the zen repo. If the script layout changes and an anchor is missing, it stops with a clear error.
 ]]
 
@@ -19,7 +19,7 @@ end
 
 -- 1) config defaults (saved with the profile)
 splice("Prompt_Instant = false, Prompt_ReachMult = 1,", [==[
-    AutoLoot_Enabled = false, AutoLoot_Nodes = true, AutoLoot_Cash = true, AutoLoot_Bags = true, AutoLoot_Cargo = false, AutoLoot_Reach = 12, AutoLoot_Delay = 0.4, AutoFarm_Enabled = false, AutoFarm_Range = 250,]==], true)
+    AutoLoot_Enabled = false, AutoLoot_Nodes = true, AutoLoot_Cash = true, AutoLoot_Bags = true, AutoLoot_Cargo = false, AutoLoot_Reach = 12, AutoLoot_Delay = 0.4, AutoFarm_Enabled = false, AutoFarm_Range = 250, AutoFarm_TP = true, AutoMask_Enabled = false,]==], true)
 
 -- 2) logic, placed before the mobile gui block
 splice('local mobileGui = Instance.new("ScreenGui")', [==[
@@ -108,7 +108,7 @@ bind(RunService.Heartbeat, function()
     end
 end)
 
-local farmTarget, farmSince = nil, 0
+local farmTarget, farmSince, farmTped = nil, 0, false
 local farmSkip = setmetatable({}, { __mode = "k" })
 bind(RunService.Heartbeat, function()
     if not Config.AutoFarm_Enabled then return end
@@ -119,7 +119,7 @@ bind(RunService.Heartbeat, function()
     local hum = char and char:FindFirstChildOfClass("Humanoid")
     if not root or not hum or hum.Health <= 0 then return end
     if farmTarget and (not farmTarget.p.Parent or not farmTarget.p.Enabled) then farmTarget = nil end
-    if farmTarget and now - farmSince > 25 then farmSkip[farmTarget.p] = now + 90; farmTarget = nil end
+    if farmTarget and now - farmSince > 12 then farmSkip[farmTarget.p] = now + 90; farmTarget = nil end
     if not farmTarget then
         local best, bd = nil, Config.AutoFarm_Range
         for _, e in ipairs(lootPrompts) do
@@ -130,11 +130,41 @@ bind(RunService.Heartbeat, function()
                 if d and d < bd then best, bd = e, d end
             end
         end
-        farmTarget, farmSince = best, now
+        farmTarget, farmSince, farmTped = best, now, false
     end
     if farmTarget then
         local pos = lootPromptPos(farmTarget.p)
-        if pos then hum:MoveTo(pos) end
+        if pos then
+            if Config.AutoFarm_TP then
+                if not farmTped or (pos - root.Position).Magnitude > 10 then
+                    farmTped = true
+                    root.AssemblyLinearVelocity = Vector3.zero
+                    root.CFrame = CFrame.new(pos + Vector3.new(0, 3, 0))
+                end
+            else
+                hum:MoveTo(pos)
+            end
+        end
+    end
+end)
+
+-- Auto mask: same steps the game's own Mask key does (maskstart, wait for the bar, mask)
+local rs = game:GetService("ReplicatedStorage")
+task.spawn(function()
+    while task.wait(1.5) do
+        if Config.AutoMask_Enabled then
+            pcall(function()
+                local rc = rs:FindFirstChild("RobRushCharacter")
+                local ev = rc and rc:FindFirstChild("CharacterEvent")
+                local Roles = rc and require(rc:FindFirstChild("Roles"))
+                if not (ev and Roles) then return end
+                if Roles.of(LocalPlayer) == Roles.CIVILIAN then
+                    ev:FireServer("maskstart")
+                    task.wait((Roles.MASK_TIME or 2.5) + 0.3)
+                    if Roles.of(LocalPlayer) == Roles.CIVILIAN then ev:FireServer("mask") end
+                end
+            end)
+        end
     end
 end)
 ]==], false)
@@ -142,15 +172,17 @@ end)
 -- 3) UI section in the Car tab, before the Movement section
 splice("local moveSec", [==[
 local lootSec = CarTab:Section("Auto loot", "Right")
-lootSec:Label("Fires loot prompts you are standing next to. Auto farm below walks you to the nearest loot (no teleport).")
+lootSec:Label("Auto loot fires prompts in reach. Auto farm goes to the nearest loot. Auto mask puts your mask on so criminal loot unlocks.")
+toggle(lootSec, "Auto mask (become criminal)", "AutoMask_Enabled")
 toggle(lootSec, "Auto loot", "AutoLoot_Enabled")
 toggle(lootSec, "Loot nodes", "AutoLoot_Nodes")
 toggle(lootSec, "Cash piles", "AutoLoot_Cash")
 toggle(lootSec, "Death bags", "AutoLoot_Bags")
 toggle(lootSec, "Cargo", "AutoLoot_Cargo")
 slider(lootSec, "Loot reach (studs)", "AutoLoot_Reach", 4, 30, 1)
-toggle(lootSec, "Auto farm (walks to nearest loot, needs Auto loot on)", "AutoFarm_Enabled")
-slider(lootSec, "Farm range (studs)", "AutoFarm_Range", 50, 800, 10)
+toggle(lootSec, "Auto farm (needs Auto loot on)", "AutoFarm_Enabled")
+toggle(lootSec, "Teleport to loot (off = walk)", "AutoFarm_TP")
+slider(lootSec, "Farm range (studs)", "AutoFarm_Range", 50, 1500, 10)
 slider(lootSec, "Delay between loots (s)", "AutoLoot_Delay", 0.1, 2, 0.1)
 
 ]==], false)
