@@ -1,14 +1,13 @@
 --[[
-	Zentynal | Ragdoll Soccer  (bot-match build)
-	Auto shoot only runs while MatchLink.isLocal() is true (bot / practice matches the client simulates itself).
-	Goal markers and the Probe work in any match (information only).
+	Zentynal | Ragdoll Soccer  (private-game build)
+	Auto shoot runs in bot matches (MatchLink.isLocal) or, if "Private game" is on, in any match.
+	Only turn "Private game" on in a closed game where everyone present has agreed.
 	UNVERIFIED: kick key, goal part names. Use the Probe button; the output is printed and copied to your clipboard.
 ]]
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local RS = game:GetService("ReplicatedStorage")
-local CollectionService = game:GetService("CollectionService")
 local VIM = game:GetService("VirtualInputManager")
 local LocalPlayer = Players.LocalPlayer
 
@@ -21,7 +20,9 @@ local MatchLink
 pcall(function() MatchLink = require(RS:WaitForChild("Shared", 10):WaitForChild("Game", 10):WaitForChild("MatchLink", 10)) end)
 local function isBot() return MatchLink ~= nil and MatchLink.isLocal() end
 
-local S = { GoalMarkers = true, AutoShoot = false, ShootRange = 90, HoldTime = 0.55, KickKey = "MouseButton1", Cooldown = 1.5 }
+local S = { GoalMarkers = true, AutoShoot = false, PrivateGame = true, ShootRange = 90, HoldTime = 0.55, KickKey = "MouseButton1", Cooldown = 1.5 }
+local function allowed() return isBot() or S.PrivateGame end
+
 local folder = Instance.new("Folder")
 folder.Name = "ZentynalBot"
 folder.Parent = (type(gethui) == "function" and gethui()) or game:GetService("CoreGui")
@@ -74,7 +75,7 @@ end
 
 local busy, lastShot = false, 0
 local conn = RunService.Heartbeat:Connect(function()
-	if not (S.AutoShoot and isBot()) or busy then return end
+	if not (S.AutoShoot and allowed()) or busy then return end
 	local me = myModel()
 	local ball = ballOf()
 	if not (me and ball) then return end
@@ -126,20 +127,19 @@ local function probe()
 	local clip = setclipboard or toclipboard or (syn and syn.write_clipboard)
 	if clip then
 		local ok = pcall(clip, text)
-		window_notify = ok and "Probe copied to clipboard." or "Clipboard copy failed. See F9 console."
-	else
-		window_notify = "Your executor has no clipboard function. See F9 console."
+		return ok and "Probe copied to clipboard." or "Clipboard copy failed. See F9 console."
 	end
-	return window_notify
+	return "Your executor has no clipboard function. See F9 console."
 end
 
-local window = Hub.Create({ Game = "Ragdoll Soccer (Bot)", Supported = true })
+local window = Hub.Create({ Game = "Ragdoll Soccer (Private)", Supported = true })
 window:AddGroup("Ragdoll Soccer")
-local tab = window:AddTab("Bot Match", "Bot Match")
+local tab = window:AddTab("Match", "Match")
 local sec = tab:Section("Match tools", "Left")
-sec:Label("Auto shoot runs only in local (bot) matches. Markers and Probe work anywhere.")
+sec:Label("Private game: allow auto shoot outside bot matches. Use only where everyone present agreed.")
+sec:Toggle({ Text = "Private game", Default = S.PrivateGame, Callback = function(v) S.PrivateGame = v end })
 sec:Toggle({ Text = "Goal markers", Default = S.GoalMarkers, Callback = function(v) S.GoalMarkers = v; refreshGoals() end })
-sec:Toggle({ Text = "Auto shoot (bot matches only)", Default = S.AutoShoot, Callback = function(v) S.AutoShoot = v end })
+sec:Toggle({ Text = "Auto shoot", Default = S.AutoShoot, Callback = function(v) S.AutoShoot = v end })
 sec:Slider({ Text = "Shoot range", Min = 20, Max = 200, Default = S.ShootRange, Increment = 5, Callback = function(v) S.ShootRange = v end })
 sec:Slider({ Text = "Hold time (s)", Min = 0.1, Max = 1.5, Default = S.HoldTime, Increment = 0.05, Callback = function(v) S.HoldTime = v end })
 sec:Dropdown({ Text = "Kick input", Options = { "MouseButton1", "E", "F", "Q", "R", "Space" }, Default = S.KickKey, Callback = function(v) S.KickKey = v end })
