@@ -5,6 +5,7 @@
 
 local SRC = "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/RobRush"
 local src = game:HttpGet(SRC)
+src = (string.gsub(src, "\r\n", "\n"))
 
 local function splice(find, build, after)
 	local a, b = string.find(src, find, 1, true)
@@ -107,8 +108,7 @@ end)
 ]==], false)
 
 -- 3) UI section in the Car tab, before the Movement section
-splice("\n-- Movement\nlocal moveSec", [==[
-
+splice("local moveSec", [==[
 local lootSec = CarTab:Section("Auto loot", "Right")
 lootSec:Label("Fires loot prompts you are standing next to. Auto farm below walks you to the nearest loot (no teleport).")
 toggle(lootSec, "Auto loot", "AutoLoot_Enabled")
@@ -120,6 +120,7 @@ slider(lootSec, "Loot reach (studs)", "AutoLoot_Reach", 4, 30, 1)
 toggle(lootSec, "Auto farm (walks to nearest loot, needs Auto loot on)", "AutoFarm_Enabled")
 slider(lootSec, "Farm range (studs)", "AutoFarm_Range", 50, 800, 10)
 slider(lootSec, "Delay between loots (s)", "AutoLoot_Delay", 0.1, 2, 0.1)
+
 ]==], false)
 
 local fn, err = loadstring(src, "=RobRushPlus")
