@@ -1,10 +1,9 @@
 --[[
-	Zentynal | Ragdoll Soccer  (private-game build)
-	From the probes: Kick = MouseLeftButton, Curve = Q / E, goals = Workspace.Field_Roblox.Goal_East_Frame / Goal_West_Frame,
+	Zentynal | Ragdoll Soccer  (private-game build, debug)
+	Kick = MouseLeftButton, Curve = Q / E, goals = Workspace.Field_Roblox.Goal_East_Frame / Goal_West_Frame,
 	mobile shoot button = PlayerGui.GameUI.Mobile.Buttons.Shoot.
 	Auto shoot only fires at the ENEMY goal (own goal = the one next to your team's keeper).
-	PC: left click + Q/E curve key. Mobile: touches the on-screen shoot button (no mouse events, so the controls stay on touch).
-	Runs in bot matches, or anywhere if "Private game" is on. Use only where everyone present agreed.
+	Private game: use only where everyone present agreed.
 ]]
 
 local Players = game:GetService("Players")
@@ -30,6 +29,7 @@ local S = {
 	ShootRange = 80, HoldTime = 0.55, Cooldown = 3,
 	Curve = true, InvertCurve = false, Humanize = true,
 	RequireFacing = true, FacingAngle = 45,
+	MobSignal = true, MobTouch = true, Debug = true,
 }
 local function allowed() return isBot() or S.PrivateGame end
 local function isMobile() return UIS.TouchEnabled and not UIS.KeyboardEnabled end
@@ -112,7 +112,6 @@ end
 local function findShootButton()
 	local pg = LocalPlayer:FindFirstChild("PlayerGui")
 	if not pg then return nil end
-	-- known path from probe2
 	local ui = pg:FindFirstChild("GameUI")
 	local mb = ui and ui:FindFirstChild("Mobile")
 	mb = mb and mb:FindFirstChild("Buttons")
@@ -125,15 +124,42 @@ local function findShootButton()
 	return nil
 end
 
+local function btnCenter(b)
+	local c = b.AbsolutePosition + b.AbsoluteSize / 2
+	local sg = b:FindFirstAncestorOfClass("ScreenGui")
+	if not (sg and sg.IgnoreGuiInset) then c += GuiService:GetGuiInset() end
+	return c
+end
+
+local function fireSig(sig, ...)
+	if type(firesignal) == "function" then return pcall(firesignal, sig, ...) end
+	if type(getconnections) == "function" then
+		local ok = false
+		for _, cn in ipairs(getconnections(sig)) do
+			local f = cn.Function
+			if f then ok = pcall(f, ...) or ok end
+		end
+		return ok
+	end
+	return false
+end
+
 local function holdKick(hold, curveKey)
 	if isMobile() then
 		local b = findShootButton()
 		if not b then return false end
-		local inset = GuiService:GetGuiInset()
-		local c = b.AbsolutePosition + b.AbsoluteSize / 2 + inset
-		VIM:SendTouchEvent(9071, 0, c.X, c.Y)
+		if S.MobSignal then
+			fireSig(b.MouseButton1Down, 0, 0)
+		end
+		local c = btnCenter(b)
+		if S.MobTouch then VIM:SendTouchEvent(9071, 0, c.X, c.Y) end
 		task.wait(hold)
-		VIM:SendTouchEvent(9071, 2, c.X, c.Y)
+		if S.MobTouch then VIM:SendTouchEvent(9071, 2, c.X, c.Y) end
+		if S.MobSignal then
+			fireSig(b.MouseButton1Up, 0, 0)
+			fireSig(b.MouseButton1Click)
+			fireSig(b.Activated)
+		end
 		return true
 	end
 	local cam = workspace.CurrentCamera
@@ -147,27 +173,33 @@ local function holdKick(hold, curveKey)
 end
 
 local busy, lastShot = false, 0
+local lastDbg, lastReason = 0, nil
+local function why(r)
+	if not S.Debug then return end
+	lastReason = r
+	if os.clock() - lastDbg > 2 then lastDbg = os.clock(); print('[Zentynal] no shot:', r) end
+end
 local conn = RunService.Heartbeat:Connect(function()
 	if not (S.AutoShoot and allowed()) or busy then return end
 	local me = myModel()
 	local ball = ballOf()
 	if not (me and ball) then return end
 	local id = me:GetAttribute("DribbleId")
-	if not id or ball:GetAttribute("Possessor") ~= id then return end
+	if not id or ball:GetAttribute("Possessor") ~= id then why('you do not have the ball (DribbleId '..tostring(id)..' vs Possessor '..tostring(ball:GetAttribute('Possessor'))..')') return end
 	if os.clock() - lastShot < S.Cooldown then return end
 	local r = rootOf(me)
 	if not r then return end
 	local enemy, own, keeperPos = enemyGoal(me)
-	if not enemy then return end
+	if not enemy then why('enemy goal not found') return end
 	local flat = function(v) return Vector3.new(v.X, 0, v.Z) end
 	local toGoal = flat(enemy - r.Position)
-	if toGoal.Magnitude > S.ShootRange then return end
-	if (own - r.Position).Magnitude < toGoal.Magnitude then return end
+	if toGoal.Magnitude > S.ShootRange then why('out of range: '..math.floor(toGoal.Magnitude)) return end
+	if (own - r.Position).Magnitude < toGoal.Magnitude then why('closer to own goal') return end
 	if S.RequireFacing then
 		local look = flat(workspace.CurrentCamera.CFrame.LookVector)
 		if look.Magnitude < 0.01 or toGoal.Magnitude < 0.01 then return end
 		local ang = math.deg(math.acos(math.clamp(look.Unit:Dot(toGoal.Unit), -1, 1)))
-		if ang > S.FacingAngle then return end
+		if ang > S.FacingAngle then why('camera angle '..math.floor(ang)..' > '..S.FacingAngle) return end
 	end
 
 	local curveKey
@@ -181,6 +213,7 @@ local conn = RunService.Heartbeat:Connect(function()
 		curveKey = (side > 0) and Enum.KeyCode.E or Enum.KeyCode.Q
 	end
 
+	if S.Debug then print('[Zentynal] SHOOT dist', math.floor(toGoal.Magnitude)) end
 	busy, lastShot = true, os.clock()
 	task.spawn(function()
 		local hold = S.HoldTime
@@ -188,7 +221,8 @@ local conn = RunService.Heartbeat:Connect(function()
 			task.wait(0.15 + math.random() * 0.35)
 			hold = hold * (0.85 + math.random() * 0.3)
 		end
-		pcall(holdKick, hold, curveKey)
+		local ok, res = pcall(holdKick, hold, curveKey)
+		if S.Debug then print('[Zentynal] kick input result:', ok, res) end
 		busy = false
 	end)
 end)
@@ -210,6 +244,8 @@ local function probe()
 	end
 	local sb = findShootButton()
 	log("shoot button picked:", sb and sb:GetFullName())
+	log("last no-shot reason:", lastReason)
+	log("firesignal:", type(firesignal), "getconnections:", type(getconnections))
 	log("=== end probe ===")
 	local text = table.concat(lines, "\n")
 	print(text)
@@ -238,6 +274,15 @@ sec:Slider({ Text = "Facing angle", Min = 10, Max = 90, Default = S.FacingAngle,
 sec:Slider({ Text = "Shoot range", Min = 20, Max = 200, Default = S.ShootRange, Increment = 5, Callback = function(v) S.ShootRange = v end })
 sec:Slider({ Text = "Hold time (s)", Min = 0.1, Max = 1.5, Default = S.HoldTime, Increment = 0.05, Callback = function(v) S.HoldTime = v end })
 sec:Slider({ Text = "Cooldown (s)", Min = 1, Max = 10, Default = S.Cooldown, Increment = 0.5, Callback = function(v) S.Cooldown = v end })
+sec:Toggle({ Text = "Mobile: fire button signals", Default = S.MobSignal, Callback = function(v) S.MobSignal = v end })
+sec:Toggle({ Text = "Mobile: virtual touch", Default = S.MobTouch, Callback = function(v) S.MobTouch = v end })
+sec:Toggle({ Text = "Debug prints (F9)", Default = S.Debug, Callback = function(v) S.Debug = v end })
+sec:Button({ Text = "Test kick now (skips all checks)", Callback = function()
+	task.spawn(function()
+		local ok, res = pcall(holdKick, S.HoldTime, nil)
+		print('[Zentynal] test kick:', ok, res)
+	end)
+end })
 sec:Button({ Text = "Probe (copies to clipboard + F9)", Callback = function()
 	local msg = probe()
 	pcall(function() window:Notify({ Title = "Probe", Content = msg, Duration = 5 }) end)
