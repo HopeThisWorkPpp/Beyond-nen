@@ -1,4 +1,4 @@
---[[ Zentynal | Rob Rush TEST v6 (Plus + Farm tab)
+--[[ Zentynal | Rob Rush TEST v7 (Plus + Farm tab, farm finishes multi-step loot)
 	Downloads your current Rob Rush script, adds a new "Farm" tab (auto mask, auto loot, auto farm, door opening, bag/cash/tool checks), then runs it as one script.
 	Nothing is changed in the zen repo. If the script layout changes and an anchor is missing, it stops with a clear error.
 ]]
@@ -165,7 +165,8 @@ local function allowed(e)
 end
 
 -- Hold prompts (Steal/Break/Search) need the full hold time. Stay still until it ends.
-local function activate(p)
+-- pin (optional CFrame): keep the character at this spot for the whole hold so it never drifts out of range
+local function activate(p, pin)
     if lootBusy then return end
     local hold = p.HoldDuration or 0
     if hold <= 0 then
@@ -177,7 +178,17 @@ local function activate(p)
         pcall(function()
             p:InputHoldBegin()
             local t0 = tick()
-            while tick() - t0 < hold + 0.25 and p.Parent do task.wait(0.05) end
+            while tick() - t0 < hold + 0.25 and p.Parent and p.Enabled do
+                if pin then
+                    local c = LocalPlayer.Character
+                    local r = c and c:FindFirstChild("HumanoidRootPart")
+                    if r and (r.Position - pin.Position).Magnitude > 1.5 then
+                        r.AssemblyLinearVelocity = Vector3.zero
+                        r.CFrame = pin
+                    end
+                end
+                task.wait(0.05)
+            end
             p:InputHoldEnd()
         end)
         task.wait(0.3)
@@ -250,6 +261,7 @@ end
 local function approach(root, pos)
     root.AssemblyLinearVelocity = Vector3.zero
     root.CFrame = CFrame.new(pos + Vector3.new(0, 3, 0))
+    return root.CFrame
 end
 -- opens closed doors near a spot. returns true if it tried at least one door.
 local function openDoorsNear(root, around, radius)
@@ -301,8 +313,20 @@ end)
 local farmSkip = setmetatable({}, { __mode = "k" })
 local farmTries = setmetatable({}, { __mode = "k" })
 local farmNote = 0
+-- The game splits most loot into several steps (default 3, bank cash 7-12, dumpsters 9).
+-- The farm now stays on one target and repeats it until the prompt is gone/disabled, instead of jumping away after step 1.
+local FARM_MAX_STEPS = 14
+local FARM_MAX_TIME = 90
+local farmCur = nil -- { p, k, steps, t0, pin }
 local function farmNotify(msg)
     if tick() - farmNote > 20 then farmNote = tick(); Notify("Farm", msg, "info") end
+end
+-- the game sets MaxActivationDistance = 0 on prompts you cannot use (wrong role, or cargo in hands)
+local function usable(p)
+    return p.Parent ~= nil and (p.MaxActivationDistance or 0) > 0
+end
+local function cargoInHands(char)
+    return char and char:GetAttribute("RRCargo") ~= nil
 end
 local function farmStep()
     ensureScan()
@@ -310,13 +334,43 @@ local function farmStep()
     local char = LocalPlayer.Character
     local root = char and char:FindFirstChild("HumanoidRootPart")
     local hum = char and char:FindFirstChildOfClass("Humanoid")
-    if not root or not hum or hum.Health <= 0 or lootBusy then return end
-    if Config.Farm_BagGuard and bagFull() then farmNotify("Bag is full. Sell at a Fence, then the farm continues."); return end
+    if not root or not hum or hum.Health <= 0 then farmCur = nil; return end
+    if lootBusy then return end
+    if cargoInHands(char) then
+        farmCur = nil
+        farmNotify("You are carrying cargo. Loot prompts are locked until you drop or deliver it.")
+        return
+    end
+    if Config.Farm_BagGuard and bagFull() then farmCur = nil; farmNotify("Bag is full. Sell at a Fence, then the farm continues."); return end
+
+    -- keep working the current target until it is finished
+    if farmCur then
+        local p = farmCur.p
+        local done = not usable(p) or not p.Enabled
+        local stuck = farmCur.steps >= FARM_MAX_STEPS or now - farmCur.t0 > FARM_MAX_TIME
+        if done or stuck or not allowed(farmCur) or Config[farmCur.k] == false then
+            dbg(done and "finished" or "giving up", p:GetFullName(), "steps", farmCur.steps)
+            farmSkip[p] = now + (done and 8 or 90)
+            if done then farmTries[p] = nil end
+            farmCur = nil
+        else
+            local pos = lootPromptPos(p)
+            if not pos then farmCur = nil; return end
+            local reach = math.min(p.MaxActivationDistance, 10)
+            if (pos - root.Position).Magnitude > reach - 1 then
+                if Config.AutoFarm_TP then farmCur.pin = approach(root, pos); task.wait(0.2) else hum:MoveTo(pos); return end
+            end
+            farmCur.steps = farmCur.steps + 1
+            activate(p, Config.AutoFarm_TP and farmCur.pin or nil)
+            return
+        end
+    end
+
     -- pick the nearest allowed target
     local best, bd = nil, Config.AutoFarm_Range
     for _, e in ipairs(lootPrompts) do
         local p = e.p
-        if p.Parent and Config[e.k] ~= false and (farmSkip[p] or 0) < now and allowed(e) then
+        if usable(p) and Config[e.k] ~= false and (farmSkip[p] or 0) < now and allowed(e) then
             local pos = lootPromptPos(p)
             local d = pos and (pos - root.Position).Magnitude
             if d and d < bd and (p.Enabled or Config.Farm_Doors) then best, bd = e, d end
@@ -327,21 +381,22 @@ local function farmStep()
     local pos = lootPromptPos(p)
     if not pos then return end
     dbg("target", p:GetFullName(), "enabled", p.Enabled, "hold", p.HoldDuration)
+    local pin = nil
     -- go there
-    if (pos - root.Position).Magnitude > math.min(p.MaxActivationDistance, 10) then
-        if Config.AutoFarm_TP then approach(root, pos) else hum:MoveTo(pos) end
+    if (pos - root.Position).Magnitude > math.min(p.MaxActivationDistance, 10) - 1 then
+        if Config.AutoFarm_TP then pin = approach(root, pos) else hum:MoveTo(pos) end
         local t0 = tick()
         while not Config.AutoFarm_TP and tick() - t0 < 12 and (lootPromptPos(p) or pos) and ((lootPromptPos(p) or pos) - root.Position).Magnitude > 8 and Config.AutoFarm_Enabled do
             task.wait(0.2)
         end
-        task.wait(0.15)
+        task.wait(0.2)
     end
     if not p.Parent then return end
     -- door check: prompt disabled or a wall between us and it
     local blocked = (not p.Enabled) or sightBlocked(root, char, p, pos)
     if blocked and Config.Farm_Doors then
         if openDoorsNear(root, pos, 45) then
-            approach(root, pos)
+            pin = approach(root, pos)
             task.wait(0.4)
             blocked = (not p.Enabled) or sightBlocked(root, char, p, pos)
         end
@@ -353,8 +408,8 @@ local function farmStep()
     end
     farmTries[p] = (farmTries[p] or 0) + 1
     if farmTries[p] > 3 then farmSkip[p] = now + 90; farmTries[p] = nil; return end
-    activate(p)
-    farmSkip[p] = now + (p.HoldDuration or 0) + 3
+    farmCur = { p = p, k = best.k, steps = 1, t0 = now, pin = pin }
+    activate(p, Config.AutoFarm_TP and pin or nil)
 end
 task.spawn(function()
     while task.wait(0.3) do
