@@ -1,4 +1,5 @@
 local CHANGELOG = {
+	{"2026-12-12", "Mobile: walking or jumping with the touch controls now takes over from auto fish, and the cast tap no longer lands on the left (thumbstick) side of the screen."},
 	{"2026-12-12", "Rebuilt the hub on the Zentynal UI."},
 	{"2026-12-09", "Extras: automatic reconnect after connection loss or timeout, with saved settings and five delayed retries."}, -- newest first; add a line for every change, it shows in the hub's changelog
 	{"2026-12-08", "Reloading after a teleport now always picks up the newest version (it could reuse an older cached copy)."},
@@ -19,7 +20,7 @@ end
 local require = (function(load) -- game modules load on their own thread: a require a lighter executor refuses would take this thread's permissions with it
 	return function(m) local done, ok, r = false task.spawn(function() ok, r = pcall(load, m) done = true end) while not done do task.wait() end if not ok then error(r, 2) end return r end
 end)(require)
---[[ Fisch Hub · PC · Zentynal UI
+--[[ Fisch Hub · PC + mobile · Zentynal UI
      RightShift = show/hide menu · F6 = pause everything · Q = stop auto fish
      Auto fish (perfect cast, shake, legit perfect reel), auto sell with keep rules, auto favourite, auto bait,
      daily rewards, challenges, codes, crab cages, chests, meteors, island / NPC / saved-spot teleports,
@@ -179,6 +180,15 @@ conn(UIS.InputBegan, function(i, gp)
 	if gp or not S.TakeOver or os.clock() < H.synth then return end -- our own key presses don't count
 	if MOVE[i.KeyCode] or i.KeyCode == Enum.KeyCode.Thumbstick1 then H.manualUntil = os.clock() + S.TakeOverSecs end
 end)
+-- touch controls never send W/A/S/D: read the character's own move direction and jump requests instead
+conn(RunS.Heartbeat, function()
+	if not S.TakeOver or H.walking or H.tweening or os.clock() < H.synth then return end
+	local h = myHum()
+	if h and h.MoveDirection.Magnitude > 0.1 then H.manualUntil = os.clock() + S.TakeOverSecs end
+end)
+conn(UIS.JumpRequest, function()
+	if S.TakeOver and os.clock() >= H.synth then H.manualUntil = os.clock() + S.TakeOverSecs end
+end)
 local function manual() return S.TakeOver and os.clock() < H.manualUntil end
 local function idle() return H.paused or manual() or not H.alive end
 
@@ -252,9 +262,11 @@ local function walkToWater()
 		for dist = 10, 100, 5 do if isWater(r.Position + d * dist) then if not best or dist < best[2] then best = {d, dist} end break end end
 	end
 	if not best then return false end
+	H.walking = true -- our own walking must not count as you taking over
 	h:MoveTo(r.Position + best[1] * math.max(best[2] - 6, 2))
 	local t0 = os.clock()
 	repeat task.wait(0.2) until (h.MoveDirection.Magnitude < 0.05 and os.clock() - t0 > 0.6) or os.clock() - t0 > 8
+	H.walking = false
 	return true
 end
 -- a spot on screen that no menu covers, for the mouse hold
@@ -267,12 +279,14 @@ local function freeSpot()
 		if Window.Screen and Window.Screen:IsA("ScreenGui") then on = Window.Screen.Enabled end
 		if typeof(b) == "Instance" and b:IsA("GuiObject") and b.Visible and on then rect = {b.AbsolutePosition, b.AbsoluteSize} end
 	end)
-	local spots = rect and {{0.5, 0.62}, {0.3, 0.55}, {0.7, 0.55}, {0.5, 0.35}} or {{0.08, 0.45}, {0.92, 0.45}, {0.5, 0.62}}
+	local touch = UIS.TouchEnabled and not UIS.KeyboardEnabled
+	-- on phones the left half is the move thumbstick: never press there, or it eats your walking
+	local spots = touch and {{0.72, 0.4}, {0.82, 0.3}, {0.62, 0.3}} or (rect and {{0.5, 0.62}, {0.3, 0.55}, {0.7, 0.55}, {0.5, 0.35}} or {{0.08, 0.45}, {0.92, 0.45}, {0.5, 0.62}})
 	for _, f in ipairs(spots) do
 		local x, y = vp.X * f[1], vp.Y * f[2]
 		if not (rect and x >= rect[1].X - 10 and x <= rect[1].X + rect[2].X + 10 and y >= rect[1].Y - 10 and y <= rect[1].Y + rect[2].Y + 70) then return x, y end
 	end
-	return vp.X * 0.5, vp.Y * 0.9
+	return touch and vp.X * 0.72 or vp.X * 0.5, vp.Y * 0.9
 end
 -- real mouse hold, let go when the game's own power bar reaches your power
 local function holdCast()
@@ -286,7 +300,7 @@ local function holdCast()
 		task.wait()
 		local g = r:FindFirstChild("power")
 		bar = g and g:FindFirstChild("powerbar") and g.powerbar:FindFirstChild("bar")
-	until (bar and bar.Size.Y.Scale * 100 >= S.CastPower) or os.clock() - t0 > 3.5
+	until (bar and bar.Size.Y.Scale * 100 >= S.CastPower) or os.clock() - t0 > 3.5 or manual()
 	VIM:SendMouseButtonEvent(x, y, 0, false, game, 0)
 	H.synth = os.clock() + 0.3
 end
@@ -878,10 +892,14 @@ s:Button({Text = "Start fishing (everything on)", Primary = true, Callback = fun
 	notify("Fisch Hub", "Auto fish is on. Stand at a shore or dock facing the water.", GREEN)
 end})
 s:Button({Text = "Stop fishing", Callback = function() setT("AutoFish", false) end})
-s = T:Section("About", "Left")
-s:Paragraph("Fisch Hub", "Made by Stizzyyy, always free and keyless. Found this behind a key system? It's a stolen copy.")
-s:Paragraph("Controls", "Moving yourself (WASD / jump) pauses auto fish for a few seconds. F6 pauses everything, Q stops auto fish.")
+s = T:Section("Zentynal Hub", "Left")
+s:Paragraph("Zentynal Hub · Fisch", "Free and keyless. Updates, new games and bug reports happen in the Zentynal Discord.")
+s:Paragraph("Controls", "Walk or jump (WASD, or the touch stick and jump button) and auto fish steps aside for a few seconds. F6 pauses everything, Q stops auto fish.")
 s:Paragraph("Not included on purpose", "Instant reel, bar / progress edits and boat speed. The game checks those and they get accounts flagged. Nothing spends Robux.")
+s:Button({Text = "Copy Discord Invite", Callback = function()
+	if setclipboard and Hub.DISCORD then setclipboard(Hub.DISCORD) notify("Discord", "Invite copied. Paste it in your browser to join.", GREEN)
+	else notify("Discord", "Your executor can't copy to the clipboard.", RED) end
+end})
 
 ----------------------------------------------------------------- fishing
 T = FishTab
