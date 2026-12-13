@@ -114,10 +114,63 @@ function W:CreateTopTab(name)
     return { Name = name }
 end
 
+-- All character categories share ONE "Characters" tab. A dropdown shows one character at a time.
+local Chars = { Tab = nil, Names = {}, Sections = {}, Selected = nil, Selector = nil }
+
+local function applyCharVisibility()
+    for name, list in pairs(Chars.Sections) do
+        for _, z in ipairs(list) do
+            pcall(function() z.Instance.Visible = (name == Chars.Selected) end)
+        end
+    end
+end
+
+local function ensureCharsTab(top)
+    if Chars.Tab then return Chars.Tab end
+    local tab = ZWindow:AddTab("Characters", "Player", { Group = top.Name })
+    Chars.Tab = tab
+    local selSec = tab:Section("Character", "Left")
+    Chars.Selector = selSec:Dropdown({
+        Text = "Character",
+        Options = {},
+        Callback = function(v)
+            Chars.Selected = v
+            applyCharVisibility()
+            ZWindow:_relayout()
+        end,
+    })
+    -- keep the selector visible while searching and make search reach every character
+    function tab:Filter(q)
+        local hits = 0
+        for _, sec in ipairs(self.Sections) do
+            if q == "" then
+                sec:Filter("")
+                local owner
+                for name, list in pairs(Chars.Sections) do
+                    for _, z in ipairs(list) do if z == sec then owner = name end end
+                end
+                if owner then sec.Instance.Visible = (owner == Chars.Selected) end
+            elseif sec:Filter(q) then
+                hits = hits + 1
+            end
+        end
+        return hits
+    end
+    return tab
+end
+
 function W:CreateCategory(top, name)
     local tabName = (name == "Settings") and "Misc" or name
-    local icon = top.Name
-    local tab = ZWindow:AddTab(tabName, icon, { Group = top.Name })
+    if top.Name == "Player" and name ~= "Base Moves" then
+        local tab = ensureCharsTab(top)
+        table.insert(Chars.Names, name)
+        Chars.Sections[name] = {}
+        if not Chars.Selected then Chars.Selected = name end
+        pcall(function() Chars.Selector.SetOptions(Chars.Selector, Chars.Names, true) end)
+        pcall(function() Chars.Selector:Set(Chars.Selected, true) end)
+        return { Name = name, Top = top, Tab = tab, Char = name }
+    end
+    local tab = ZWindow:AddTab(tabName, top.Name, { Group = top.Name })
     return { Name = name, Top = top, Tab = tab }
 end
 
@@ -137,6 +190,10 @@ function L:CreateSection(cat, name, column)
     end
     local side = (tostring(column or "left"):lower() == "right") and "Right" or "Left"
     sec.Z = cat.Tab:Section(name, side)
+    if cat.Char then
+        table.insert(Chars.Sections[cat.Char], sec.Z)
+        sec.Z.Instance.Visible = (cat.Char == Chars.Selected)
+    end
     return sec
 end
 
@@ -268,6 +325,7 @@ function L:CreateDropdown(sec, cfg)
     end
     function el:GetValue() return self.Value end
     function el:Refresh(newOpts, keep)
+        if keep == nil then keep = true end
         self.Options = newOpts or {}
         pcall(function() self.Z.SetOptions(self.Z, self.Options, keep) end)
         local cur = self.Z.Get and self.Z.Get()
