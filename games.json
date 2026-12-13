@@ -149,7 +149,7 @@
     {
       "name": "Urban Reload",
       "place_id": 84448037861644,
-      "script": "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/games/UrbanReload.lua",
+      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/UrbanReload",
       "premium": false,
       "status": "online",
       "version": "1.0.0",
