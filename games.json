@@ -147,6 +147,16 @@
       "description": "Anti knockback, anti stun, anti hit slow, auto dodge, fast attack, auto aim head, anti lag, free trick pass and movement boost."
     },
     {
+      "name": "Urban Reload",
+      "place_id": 84448037861644,
+      "script": "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/games/UrbanReload.lua",
+      "premium": false,
+      "status": "online",
+      "version": "1.0.0",
+      "updated": "2026-12-13",
+      "description": "Aimbot with FOV and wall check, player ESP, chams, car ESP, FOV changer, rainbow car, shift boost and more."
+    },
+    {
       "name": "More games soon",
       "tag": "Suggest a game",
       "place_id": null,
