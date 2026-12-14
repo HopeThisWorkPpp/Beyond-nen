@@ -1,0 +1,31 @@
+name: Announce new games
+
+on:
+  push:
+    branches: [main]
+    paths: [games.json]
+  workflow_dispatch:
+    inputs:
+      game:
+        description: 'Game name to announce (as written in games.json)'
+        required: true
+
+concurrency:
+  group: announce-releases
+  cancel-in-progress: false
+
+jobs:
+  announce:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Post new games to Discord #updates
+        run: node scripts/announce-releases.mjs
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BEFORE_SHA: ${{ github.event.before }}
+          GAME_NAME: ${{ github.event.inputs.game }}
