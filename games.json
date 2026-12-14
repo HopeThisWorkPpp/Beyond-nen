@@ -157,6 +157,14 @@
       "description": "Aimbot with FOV and wall check, player ESP, chams, car ESP, FOV changer, rainbow car, shift boost and more."
     },
     {
+      "name": "Azure Latch",
+      "place_id": 94647229517154,
+      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/AzureLatch",
+      "premium": false,
+      "status": "online",
+      "updated": "2026-12-13"
+    },
+    {
       "name": "More games soon",
       "tag": "Suggest a game",
       "place_id": null,
