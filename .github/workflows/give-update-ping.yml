@@ -1,0 +1,26 @@
+name: Give everyone Update Ping
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/give-update-ping.yml', 'scripts/give-update-ping.mjs']
+  workflow_dispatch:
+
+concurrency:
+  group: give-update-ping
+  cancel-in-progress: false
+
+jobs:
+  give-role:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Give Update Ping to every member
+        run: node scripts/give-update-ping.mjs
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
