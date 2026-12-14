@@ -165,6 +165,19 @@
       "updated": "2026-12-13"
     },
     {
+      "name": "Anime Champions X",
+      "place_id": 78266264678775,
+      "place_ids": [
+        78266264678775
+      ],
+      "script": "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/AnimeChampionX.lua",
+      "premium": false,
+      "status": "online",
+      "version": "1.0.0",
+      "updated": "2026-12-14",
+      "description": "Auto farm, full auto quest, bosses, raids, tower, stages, summon, merchants, rewards, codes, AFK bot and Discord webhook."
+    },
+    {
       "name": "More games soon",
       "tag": "Suggest a game",
       "place_id": null,
