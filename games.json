@@ -165,6 +165,20 @@
       "updated": "2026-12-13"
     },
     {
+      "name": "Tower Defense Simulator",
+      "place_id": 3260590327,
+      "place_ids": [
+        3260590327,
+        5591597781
+      ],
+      "script": "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/TowerDefenseSimulator.lua",
+      "premium": false,
+      "status": "online",
+      "version": "1.0.0",
+      "updated": "2026-12-14",
+      "description": "Smart auto farm: auto place and upgrade, auto join and rematch, best loadout per mode, boss prep, Gatling Gun aim, co-op party and auto claims."
+    },
+    {
       "name": "More games soon",
       "tag": "Suggest a game",
       "place_id": null,
