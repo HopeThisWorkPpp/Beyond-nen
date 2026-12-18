@@ -39,10 +39,50 @@ async function gamesAt(sha) {
   return listGames(JSON.parse(Buffer.from(f.content, 'base64').toString('utf8')));
 }
 
+// Ported scripts (WindUI / PuckUI style): read the real game menu in source order and ignore the
+// UI adapter block (everything before the "end adapter" marker), so only game features are listed.
+//   tabVar = x:Tab({ Title = "Main" })  |  tabVar = x:CreateTab('Farm')   (the variable may be reused)
+//   tabVar:Section({ Title = "..." })   |  tabVar:CreateSection('...')
+//   tabVar:Toggle/Button({ Title|Name|Text = "..." })  |  tabVar:CreateToggle/CreateButton({ Name = "..." })
+//   toggle(tabVar, 'Key', 'Label')      (helper style)
+function parseSequential(full) {
+  const mark = full.lastIndexOf('end adapter');
+  const src = mark >= 0 ? full.slice(mark) : full;
+  const clean = (s) => String(s).replace(/\s+/g, ' ').trim();
+  const skip = /^(enable|enabled|toggle|on|off|unload script|unload|destroy ui|copy discord.*|refresh .*|rejoin|debug logging)$/i;
+  const ev = [];
+  const add = (re, kind) => { let m; for (; (m = re.exec(src));) ev.push({ at: m.index, k: kind, v: m[1], name: m[2] }); };
+  add(/(\w+)\s*=\s*[\w.]+:(?:Tab|CreateTab|AddTab)\(\s*\{?\s*(?:(?:Title|Name)\s*=\s*)?["']([^"']+)["']/g, 'tab');
+  add(/(\w+):(?:Section|CreateSection)\(\s*\{?\s*(?:(?:Title|Name)\s*=\s*)?["']([^"']+)["']/g, 'sec');
+  add(/(\w+):(?:Create)?(?:Toggle|Button)\(\s*\{[^}]{0,300}?(?:Title|Name|Text)\s*=\s*["']([^"']+)["']/g, 'item');
+  add(/\b(?:toggle|button)\(\s*(\w+)\s*,\s*[^,]+,\s*["']([^"']+)["']/g, 'item');
+  ev.sort((a, b) => a.at - b.at);
+  const tabOf = {};
+  const secOf = {};
+  const order = [];
+  const out = {};
+  for (const e of ev) {
+    if (e.k === 'tab') { tabOf[e.v] = clean(e.name); delete secOf[e.v]; continue; }
+    const tab = tabOf[e.v];
+    if (!tab) continue;
+    if (e.k === 'sec') { secOf[e.v] = clean(e.name); continue; }
+    const item = clean(e.name);
+    if (!item || item.length > 45 || skip.test(item) || /^settings$/i.test(tab)) continue;
+    const group = secOf[e.v] || '';
+    if (!out[tab]) { out[tab] = { order: [], groups: {} }; order.push(tab); }
+    const t = out[tab];
+    if (!t.groups[group]) { t.groups[group] = []; t.order.push(group); }
+    if (!t.groups[group].includes(item)) t.groups[group].push(item);
+  }
+  return order.map((tab) => ({ tab, groups: out[tab].order.map((g) => ({ name: (g && g !== tab) ? g : null, items: out[tab].groups[g] })) }));
+}
+
 // Read the hub layout: tabs -> sections -> toggles/buttons. Works with both Zentynal UI styles:
 //   Window:CreateTopTab / CreateCategory / Library:CreateSection / Library:CreateToggle(sec, { Name = ... })
 //   Window:AddTab / Tab:Section / sec:Toggle({ Text = ... }) or toggle(sec, "Name", ...)
 export function parseFeatures(src) {
+  const seq = parseSequential(src);
+  if (seq.length) return seq;
   const clean = (s) => String(s).replace(/\s+/g, ' ').trim();
   const skipItem = /^(enable|enabled|toggle|on|off|unload script|unload|destroy ui|copy discord.*)$/i;
   let m;
