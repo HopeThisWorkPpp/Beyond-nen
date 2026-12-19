@@ -189,6 +189,16 @@
       "description": "Generator, player, visuals, aimbot and combat features on the Zentynal UI."
     },
     {
+      "name": "Ability Craft",
+      "place_id": 100528969248837,
+      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/AbilityCraft",
+      "premium": false,
+      "status": "online",
+      "version": "1.0.0",
+      "updated": "2026-12-19",
+      "description": "KillAura, AFK autofarm, auto upgrades and crafting, movement, ESP and visuals on the Zentynal UI."
+    },
+    {
       "name": "More games soon",
       "tag": "Suggest a game",
       "place_id": null,
