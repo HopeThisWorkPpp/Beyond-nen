@@ -160,7 +160,7 @@ export function buildEmbed(game, tabs, icon) {
   const embed = {
     title: '[RELEASE] ' + game.name + ' \u2014 RELEASED',
     url: 'https://www.roblox.com/games/' + game.place_id,
-    description: (game.description ? game.description + '\n' : '') + (game.premium ? '\uD83D\uDC8E Premium' : '\u2705 Free & keyless'),
+    description: (game.description ? game.description + '\n' : '') + (game.premium ? '\uD83D\uDC8E Premium' : '\u2705 Free'),
     color: COLOR,
     fields,
     footer: { text: '[RELEASE] ' + game.name + (game.version ? ' \u2022 v' + game.version : '') },
