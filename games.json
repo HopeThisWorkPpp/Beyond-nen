@@ -217,6 +217,15 @@
       "updated": "2026-12-23"
     },
     {
+      "name": "Ragdoll Prison",
+      "place_id": 92528719214375,
+      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/RagdollPrison",
+      "premium": false,
+      "status": "online",
+      "version": "1.0.0",
+      "updated": "2026-12-23"
+    },
+    {
       "name": "More games soon",
       "tag": "Suggest a game",
       "place_id": null,
