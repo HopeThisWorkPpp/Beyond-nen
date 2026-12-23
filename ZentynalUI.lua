@@ -1,13 +1,14 @@
 --[[
-	Zentynal UI  v4.0  (ground-up rebuild)
+	Zentynal UI  v4.1
 	Flat neutral-dark hub UI: icon sidebar, two-column cards, checkboxes, dark dropdown fields,
-	white sliders, banners, rarity tables, home dashboard, toasts. Mobile + PC.
+	white sliders, banners with game art, rarity tables with icons, home dashboard, toasts. Mobile + PC.
 
 	local UI = loadstring(game:HttpGet(URL))()
+	UI.SetIcons({ combat = "rbxassetid://123" })           -- name icons once
 	local win = UI.CreateWindow({ Title = "Zentynal", Subtitle = "Shinobi Origins" })
 	win:BuildHome({ Plan = "Free", Discord = "https://discord.gg/..." })
 	win:AddGroup("Farm")
-	local tab = win:AddTab("Kaitun", "K")
+	local tab = win:AddTab("Kaitun", UI.GameIcon("quest", "K"))  -- uses the game's own icon if found
 	local sec = tab:Section("Priority", { Icon = "P", Side = "Left" })
 	sec:Banner({ Title = "PRIORITY", Image = "rbxassetid://0" })
 	sec:Checkbox({ Text = "Priority Farming", Default = false, Callback = function(v) end })
@@ -15,7 +16,7 @@
 	sec:Dropdown({ Text = "Spin For", Options = {...}, Multi = true, Default = {"A"}, Callback = function(list) end })
 	sec:Slider({ Text = "Distance", Min = 0, Max = 20, Default = 8, Callback = function(v) end })
 	sec:Button({ Text = "Go There Now", Callback = function() end })
-	sec:Table({ Columns = {"Name","Rarity"}, Widths = {2,1}, Rows = { { {"Lava","#4aa3ff"}, {"Rare","#4aa3ff"} } } })
+	sec:Table({ Columns = {"Jutsu","Damage"}, Widths = {2,1}, Rows = { { { Text = "Fire Breath", Icon = UI.GameIcon("fire") }, "102" } } })
 	sec:Stats({ {"Ryo", 119789}, {"Ping", function() return win:GetPing() end} }, 3)
 	win:Notify({ Title = "Kaitun", Content = "Going to the area" })
 ]]
@@ -27,7 +28,7 @@ local RunService = game:GetService("RunService")
 local Stats = game:GetService("Stats")
 local LocalPlayer = Players.LocalPlayer or Players.PlayerAdded:Wait()
 
-local Lib = { Version = "4.0.0", Flags = {}, Windows = {} }
+local Lib = { Version = "4.1.0", Flags = {}, Windows = {}, Icons = {} }
 
 local T = {
 	bg = Color3.fromRGB(13, 13, 14),
@@ -117,12 +118,44 @@ local function checkmark(parent, c)
 	return box
 end
 
+-- ───────── game's own art ─────────
+-- Lib.GameIcon("Fire Breath") scans the game's PlayerGui for an image whose name, or nearby text, matches, and returns its Image id.
+local function guiRoots()
+	local roots = {}
+	local pg = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if pg then roots[#roots + 1] = pg end
+	return roots
+end
+function Lib.GameIcons()
+	local out = {}
+	for _, root in ipairs(guiRoots()) do
+		for _, d in ipairs(root:GetDescendants()) do
+			if (d:IsA("ImageLabel") or d:IsA("ImageButton")) and d.Image ~= "" and not d:IsDescendantOf(Lib._ownGui or root) then
+				out[#out + 1] = { Name = d.Name, Parent = d.Parent and d.Parent.Name or "", Image = d.Image, Object = d }
+			end
+		end
+	end
+	return out
+end
+function Lib.GameIcon(query, fallback)
+	query = string.lower(tostring(query or ""))
+	for _, it in ipairs(Lib.GameIcons()) do
+		if string.find(string.lower(it.Name), query, 1, true) or string.find(string.lower(it.Parent), query, 1, true) then
+			return it.Image
+		end
+	end
+	return fallback
+end
+-- Lib.SetIcons({ combat = "rbxassetid://123", ... }) lets you name icons once and use the name everywhere
+function Lib.SetIcons(map) for k, v in pairs(map or {}) do Lib.Icons[string.lower(k)] = v end end
+
 -- icon: rbxassetid -> image; otherwise first letter on the chip
 local function iconInto(chip, icon, c)
+	if type(icon) == "string" and Lib.Icons[string.lower(icon)] then icon = Lib.Icons[string.lower(icon)] end
 	if type(icon) == "number" then icon = "rbxassetid://" .. icon end
 	if type(icon) == "string" and (icon:find("rbxasset") or icon:find("^%d+$")) then
 		if icon:find("^%d+$") then icon = "rbxassetid://" .. icon end
-		return new("ImageLabel", { BackgroundTransparency = 1, Image = icon, ImageColor3 = c or T.text, Size = UDim2.fromOffset(16, 16), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }, chip)
+		return new("ImageLabel", { BackgroundTransparency = 1, Image = icon, ImageColor3 = c or T.text, Size = UDim2.fromOffset(18, 18), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ScaleType = Enum.ScaleType.Fit }, chip)
 	end
 	local l = txt(chip, { Text = string.upper(string.sub(tostring(icon or "?"), 1, 2)), Font = F.Bold, Size = 12, Color = c or T.text, AlignX = Enum.TextXAlignment.Center, Dim = UDim2.fromScale(1, 1) })
 	return l
@@ -212,18 +245,21 @@ local function makeSection(win, tab, title, o)
 	function S:Banner(b)
 		if type(b) == "string" then b = { Title = b } end
 		b = b or {}
-		local H = b.Height or 76
+		local H = b.Height or 78
 		local r = row(H)
-		local f = new("Frame", { BorderSizePixel = 0, BackgroundColor3 = Color3.fromRGB(46, 36, 28), Size = UDim2.fromScale(1, 1), ClipsDescendants = true }, r)
+		local base = b.Color and color(b.Color) or Color3.fromRGB(38, 31, 26)
+		local f = new("Frame", { BorderSizePixel = 0, BackgroundColor3 = base, Size = UDim2.fromScale(1, 1), ClipsDescendants = true }, r)
 		round(f, 10)
-		new("UIGradient", { Rotation = 0, Color = ColorSequence.new(Color3.fromRGB(34, 28, 24), Color3.fromRGB(66, 50, 36)) }, f)
 		if b.Image then
-			new("ImageLabel", { BackgroundTransparency = 1, Image = tostring(b.Image), ScaleType = Enum.ScaleType.Fit, AnchorPoint = Vector2.new(1, 0.5),
-				Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.fromOffset(H - 8, H - 8) }, f)
+			local img = b.Image
+			if type(img) == "string" and Lib.Icons[string.lower(img)] then img = Lib.Icons[string.lower(img)] end
+			if type(img) == "number" then img = "rbxassetid://" .. img end
+			new("ImageLabel", { BackgroundTransparency = 1, Image = tostring(img), ScaleType = Enum.ScaleType.Crop, AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.fromScale(1, 0), Size = UDim2.fromScale(0.7, 1) }, f)
 		end
-		local shade = new("Frame", { BorderSizePixel = 0, BackgroundColor3 = Color3.new(0, 0, 0), Size = UDim2.fromScale(1, 1) }, f)
-		new("UIGradient", { Rotation = 0, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(0.6, 0.7), NumberSequenceKeypoint.new(1, 1) }) }, shade)
-		txt(f, { Text = string.upper(tostring(b.Title or "")), Font = F.Banner, Size = 22, Pos = UDim2.fromOffset(14, 0), Dim = UDim2.new(0.7, 0, 1, 0), Trunc = true })
+		local shade = new("Frame", { BorderSizePixel = 0, BackgroundColor3 = base, Size = UDim2.fromScale(1, 1) }, f)
+		new("UIGradient", { Rotation = 0, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.05), NumberSequenceKeypoint.new(0.62, 0.8), NumberSequenceKeypoint.new(1, 1) }) }, shade)
+		txt(f, { Text = string.upper(tostring(b.Title or "")), Font = F.Banner, Size = 22, Pos = UDim2.fromOffset(14, 0), Dim = UDim2.new(0.6, 0, 1, 0), Trunc = true })
 		return { Instance = r }
 	end
 
@@ -464,7 +500,7 @@ local function makeSection(win, tab, title, o)
 		return { Instance = r, Set = function(_, v) src = v refresh() end }
 	end
 
-	-- Table: Columns, Widths, Rows. A cell is "text" or { "text", colorHexOrKey }
+	-- Table: Columns, Widths, Rows. A cell is "text" or { "text", colorHexOrKey, icon } or { Text=, Color=, Icon= }
 	function S:Table(c)
 		c = c or {}
 		local cols = c.Columns or {}
@@ -478,11 +514,22 @@ local function makeSection(win, tab, title, o)
 			for i = 1, #cols do
 				local w = widths[i] / total
 				local cell = cells[i]
-				local text, col = cell, nil
-				if type(cell) == "table" then text, col = cell[1], cell[2] end
+				local text, col, icon = cell, nil, nil
+				if type(cell) == "table" then
+					if cell.Text ~= nil or cell.Icon ~= nil then text, col, icon = cell.Text, cell.Color, cell.Icon else text, col, icon = cell[1], cell[2], cell[3] end
+				end
+				local inset = i == 1 and 8 or 4
+				if icon and not header then
+					if type(icon) == "string" and Lib.Icons[string.lower(icon)] then icon = Lib.Icons[string.lower(icon)] end
+					if type(icon) == "number" then icon = "rbxassetid://" .. icon end
+					new("ImageLabel", { BackgroundTransparency = 1, Image = tostring(icon), ScaleType = Enum.ScaleType.Fit, Size = UDim2.fromOffset(18, 18),
+						AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(x, inset, 0.5, 0) }, parent)
+					inset = inset + 24
+				end
 				txt(parent, { Text = header and string.upper(tostring(text)) or tostring(text == nil and "" or text), Font = header and F.Bold or F.Med, Size = header and 10 or 13,
-					Color = header and T.mute or (col and color(col) or T.text), Trunc = true, Pos = UDim2.new(x, i == 1 and 8 or 4, 0, 0), Dim = UDim2.new(w, -8, 1, 0) })
-				x += w
+					Color = header and T.mute or (col and color(col) or T.text), Trunc = true, Pos = UDim2.new(x, inset, 0, 0), Dim = UDim2.new(w, -(inset + 4), 1, 0),
+					AlignX = (header and i > 1 and #cols > 2 and i == #cols) and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left })
+				x = x + w
 			end
 		end
 		local hd = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 20), LayoutOrder = 0 }, holder)
@@ -519,6 +566,7 @@ function Lib.CreateWindow(o)
 	local gui = new("ScreenGui", { Name = "ZentynalUI", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, IgnoreGuiInset = true, DisplayOrder = 999 }, nil)
 	parentGui(gui)
 	win.Gui = gui
+	Lib._ownGui = gui
 
 	local main = new("Frame", { Name = "Main", BorderSizePixel = 0, BackgroundColor3 = T.bg, Size = UDim2.fromOffset(W, H), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ClipsDescendants = true }, gui)
 	round(main, 16)
@@ -541,6 +589,7 @@ function Lib.CreateWindow(o)
 	txt(top, { Text = tostring(o.Title or "Zentynal"), Font = F.Bold, Size = 14, Pos = UDim2.fromOffset(48, 6), Dim = UDim2.new(0, 160, 0, 16), Trunc = true })
 	txt(top, { Text = tostring(o.Subtitle or ""), Size = 11, Color = T.mute, Pos = UDim2.fromOffset(48, 22), Dim = UDim2.new(0, 160, 0, 14), Trunc = true })
 	local crumb = txt(top, { Text = "", Font = F.Med, Size = 12, Color = T.dim, AlignX = Enum.TextXAlignment.Center, Pos = UDim2.fromScale(0.5, 0), Anchor = Vector2.new(0.5, 0), Dim = UDim2.new(0, 220, 1, 0), Trunc = true })
+	local live = txt(top, { Text = "", Font = F.Med, Size = 11, Color = T.mute, AlignX = Enum.TextXAlignment.Center, Pos = UDim2.new(0.5, 150, 0, 0), Anchor = Vector2.new(0.5, 0), Dim = UDim2.fromOffset(150, 44) })
 
 	local function topBtn(xOff, label, cb)
 		local b = new("TextButton", { Text = label, Font = F.Bold, TextSize = 14, TextColor3 = T.dim, AutoButtonColor = false, BorderSizePixel = 0, BackgroundColor3 = T.field,
@@ -573,11 +622,17 @@ function Lib.CreateWindow(o)
 	end)
 
 	-- sidebar (icon only)
-	local side = new("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.new(0, 52, 1, -52), Position = UDim2.fromOffset(4, 48), ScrollBarThickness = 0,
+	local side = new("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.new(0, 52, 1, -100), Position = UDim2.fromOffset(4, 48), ScrollBarThickness = 0,
 		CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y }, main)
 	pad(side, 2, 8, 6, 6)
 	vlist(side, 4)
 
+	local me = new("ImageLabel", { BorderSizePixel = 0, BackgroundColor3 = T.field, Size = UDim2.fromOffset(34, 34), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 13, 1, -12), Image = "" }, main)
+	round(me, 17)
+	task.spawn(function()
+		local ok, img = pcall(function() return Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100) end)
+		if ok and me.Parent then me.Image = img end
+	end)
 	local content = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, -66, 1, -52), Position = UDim2.fromOffset(60, 48), ClipsDescendants = true }, main)
 
 	-- floating open button
@@ -618,7 +673,9 @@ function Lib.CreateWindow(o)
 			local on = t == tab
 			t.Page.Visible = on
 			tw(t.Chip, { BackgroundColor3 = on and T.accent or T.field }, 0.12)
-			t._iconLbl.TextColor3 = on and T.accentText or T.dim
+			local c2 = on and T.accentText or T.dim
+			if t._iconLbl:IsA("ImageLabel") then t._iconLbl.ImageColor3 = c2 else t._iconLbl.TextColor3 = c2 end
+			if t.Tint then t._iconLbl.ImageColor3 = Color3.new(1, 1, 1) end
 		end
 		self.Current = tab
 		crumb.Text = (tab.Group or "Main") .. "  /  " .. tab.Name
@@ -641,7 +698,8 @@ function Lib.CreateWindow(o)
 		round(chip, 10)
 		tab.Chip = chip
 		local lbl = iconInto(chip, icon or name, T.dim)
-		tab._iconLbl = lbl:IsA("TextLabel") and lbl or { TextColor3 = T.dim }
+		tab._iconLbl = lbl
+		tab.Tint = o2.FullColor == true
 		b.MouseEnter:Connect(function() if win.Current ~= tab then tw(chip, { BackgroundColor3 = T.fieldHi }, 0.1) end end)
 		b.MouseLeave:Connect(function() if win.Current ~= tab then tw(chip, { BackgroundColor3 = T.field }, 0.15) end end)
 		b.MouseButton1Click:Connect(function() win:SelectTab(tab) end)
@@ -716,6 +774,7 @@ function Lib.CreateWindow(o)
 		if now - last >= 1 then
 			win._fps = math.floor(frames / (now - last))
 			frames, last = 0, now
+			live.Text = tostring(o.Title or "Zentynal") .. "  ·  " .. win:GetPing() .. " ms"
 			for _, fn in ipairs(win._tickers) do pcall(fn) end
 		end
 	end)
