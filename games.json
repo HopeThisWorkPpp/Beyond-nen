@@ -208,6 +208,15 @@
       "updated": "2026-12-22"
     },
     {
+      "name": "BloxStrike",
+      "place_id": 114234929420007,
+      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/BloxStrike",
+      "premium": false,
+      "status": "online",
+      "version": "1.0.0",
+      "updated": "2026-12-23"
+    },
+    {
       "name": "More games soon",
       "tag": "Suggest a game",
       "place_id": null,
