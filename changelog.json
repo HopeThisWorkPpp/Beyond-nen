@@ -1,6 +1,18 @@
 {
   "entries": [
     {
+      "date": "2026-12-26",
+      "title": "The Strongest Battlegrounds added",
+      "game": "The Strongest Battlegrounds",
+      "items": [
+        "Movement: speed hack, fly, anime teleport, orbit, custom dashes",
+        "Combat: lock-on with prediction, attack all, skill bring and throw, trashcan launch, wall combo anywhere",
+        "Defense: anti-moves, anti-exploits (fling, invisibility), invisible block and counter, auto ragdoll cancel",
+        "Visuals: box ESP, tracers, move notifications, death counter, no walls, trees, debris, smoke",
+        "Extras: free emotes, staff and anticheat detector, command bar, disguise tab"
+      ]
+    },
+    {
       "date": "2026-12-06",
       "title": "Hub v3.3",
       "items": [
