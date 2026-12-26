@@ -236,6 +236,20 @@
       "description": "Speed hack, fly, anime teleport, orbit, lock-on with prediction, attack all, skill bring, anti-moves, invisible block and counter, box ESP, tracers, free emotes, staff detector and more."
     },
     {
+      "name": "Garden Tower Defense",
+      "place_id": 108533757090220,
+      "place_ids": [
+        108533757090220,
+        123516946198836
+      ],
+      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/GardenTowerDefense",
+      "premium": false,
+      "status": "online",
+      "version": "1.0.0",
+      "updated": "2026-12-26",
+      "description": "Auto summon, daily rewards, AFK garden, difficulty vote, auto speed, auto skip, auto abilities, auto restart and Discord embed reports on the Zentynal UI."
+    },
+    {
       "name": "More games soon",
       "tag": "Suggest a game",
       "place_id": null,
