@@ -1,12 +1,13 @@
 --[[
-	Zentynal Skin  v0.1  (test build)
+	Zentynal Skin  v0.2  (test build)
 	Gives the hub per-game banners on every tab, like Zero Hub.
 
 	* Looks up the current game in games.json (by place id).
 	* Art comes from the game's `art` list in games.json (rbxassetid://, rbxthumb://, or https image link),
 	  otherwise from the game's own Roblox screenshots, downloaded at runtime.
 	* Every tab a game script adds gets a banner card at the top of its left column. Tabs show different screenshots.
-	* Optional per-game keys in games.json:  "accent": "#34d399"  and  "tabArt": { "Farm": "rbxassetid://123" }
+	* v0.2: tab icons + banners are matched by tab name to images found in the game's own GUI (PlayerGui).
+	* Optional per-game keys in games.json:  "accent": "#34d399",  "tabArt": { "Farm": "rbxassetid://123" },  "tabIcons": { "Farm": "rbxassetid://456" }
 	* Hub tabs (Info, Games, Changelog, Settings) are left alone; Home gets a game hero banner.
 	Nothing here touches the game's own GUI.
 ]]
@@ -17,7 +18,8 @@ local TweenService = game:GetService("TweenService")
 local ENV = (type(getgenv) == "function" and getgenv()) or _G
 local function isFn(x) return type(x) == "function" end
 
-local Skin = { Version = "0.1.0", Banners = {} }
+local Skin = { Version = "0.2.0", Banners = {} }
+local LocalPlayer = game:GetService("Players").LocalPlayer
 
 local ART_DIR = "Zentynal/art"
 local SKIP = { Home = true, Info = true, Games = true, Changelog = true, Settings = true }
@@ -93,6 +95,101 @@ local function fetchRobloxArt()
 		end
 	end
 	return out
+end
+
+
+-- ── Game image harvest (no getgc/hooks: only reads the game's own GUI, works on Delta) ──────────
+local STOP = { frame = 1, image = 1, icon = 1, img = 1, button = 1, btn = 1, holder = 1, main = 1, template = 1, content = 1, list = 1, scroll = 1, scrolling = 1, label = 1, container = 1, bg = 1, background = 1, the = 1, and_ = 1 }
+
+local function hintOf(d)
+	local parts, n, cur = {}, 0, d
+	while cur and n < 4 do
+		parts[#parts + 1] = cur.Name
+		cur = cur.Parent
+		n = n + 1
+	end
+	return string.lower(table.concat(parts, " "))
+end
+
+local function harvestGameImages()
+	local list, seen = {}, {}
+	local roots = {}
+	local pg = LocalPlayer and LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if pg then roots[#roots + 1] = pg end
+	local count = 0
+	for _, root in ipairs(roots) do
+		for _, d in ipairs(root:GetDescendants()) do
+			count = count + 1
+			if count % 400 == 0 then task.wait() end
+			if (d:IsA("ImageLabel") or d:IsA("ImageButton")) and type(d.Image) == "string" and d.Image:match("^rbxassetid://%d+") then
+				local inHub = false
+				pcall(function() inHub = d:FindFirstAncestor("ZentynalWindow") ~= nil or d:FindFirstAncestor("ZentynalKey") ~= nil end)
+				local key = d.Image .. "|" .. tostring(d.ImageRectOffset) .. tostring(d.ImageRectSize)
+				if not inHub and not seen[key] then
+					seen[key] = true
+					local sz = d.AbsoluteSize
+					list[#list + 1] = {
+						image = d.Image, hint = hintOf(d), w = sz.X, h = sz.Y,
+						rectOff = d.ImageRectOffset, rectSize = d.ImageRectSize,
+					}
+				end
+			end
+		end
+	end
+	return list
+end
+
+local function words(s)
+	local w = {}
+	for x in string.lower(tostring(s)):gmatch("%a%a%a+") do if not STOP[x] then w[#w + 1] = x end end
+	return w
+end
+
+-- best harvested image for a tab name. kind = "icon" (small) or "banner" (wide)
+local function matchImage(harvest, tabName, kind)
+	local ws = words(tabName)
+	local best, bestScore
+	for _, e in ipairs(harvest) do
+		local wide = e.w >= 140 and e.w >= e.h * 1.3
+		local small = e.w <= 110 and e.h <= 110 and e.w >= 12
+		if (kind == "icon" and small) or (kind == "banner" and wide) then
+			local score = 0
+			for _, w in ipairs(ws) do
+				if e.hint:find(w, 1, true) then score = score + 2 end
+				-- singular/plural: "eggs" matches "egg"
+				if #w > 3 and w:sub(-1) == "s" and e.hint:find(w:sub(1, -2), 1, true) then score = score + 2 end
+			end
+			if kind == "icon" and e.hint:find("icon", 1, true) then score = score + 0.5 end
+			if score > 0 and (not bestScore or score > bestScore) then best, bestScore = e, score end
+		end
+	end
+	return best
+end
+
+local function setTabIcon(tab, entry, fallback)
+	local back = tab._tileBack
+	if not back then return end
+	local old = back:FindFirstChild("SkinIcon")
+	if old then old:Destroy() end
+	local img = Instance.new("ImageLabel")
+	img.Name = "SkinIcon"
+	img.BackgroundTransparency = 1
+	img.AnchorPoint = Vector2.new(0.5, 0.5)
+	img.Position = UDim2.fromScale(0.5, 0.5)
+	img.Size = UDim2.fromOffset(22, 22)
+	img.ScaleType = Enum.ScaleType.Fit
+	img.ZIndex = 5
+	if type(entry) == "table" then
+		img.Image = entry.image
+		if entry.rectSize and entry.rectSize.X > 0 then
+			img.ImageRectOffset, img.ImageRectSize = entry.rectOff, entry.rectSize
+		end
+	else
+		img.Image = entry
+	end
+	img.Parent = back
+	if tab._icon then pcall(function() tab._icon.Visible = false end) end
+	if tab._tile then pcall(function() tab._tile.Visible = false end) end
 end
 
 local function findGame(Hub)
@@ -186,7 +283,31 @@ function Skin.Apply(Hub, window, lib, opts)
 		end
 	end
 
+	-- Zero-style flat look (only when the user has not picked their own theme)
+	do
+		local p = Hub.LoadProfile and Hub.LoadProfile() or {}
+		if not p.theme and not p.accent and not (entry and entry.accent) then
+			pcall(lib.SetTheme, {
+				bg = Color3.fromRGB(17, 17, 17), sidebar = Color3.fromRGB(21, 21, 21), panel = Color3.fromRGB(27, 27, 27),
+				panelHi = Color3.fromRGB(38, 38, 38), panelAlt = Color3.fromRGB(42, 42, 42), tile = Color3.fromRGB(31, 31, 31),
+				stroke = Color3.fromRGB(40, 40, 40), strokeHi = Color3.fromRGB(66, 66, 66),
+				text = Color3.fromRGB(245, 245, 245), textDim = Color3.fromRGB(165, 165, 165), textMute = Color3.fromRGB(115, 115, 115),
+				accent = Color3.fromRGB(236, 236, 240), accent2 = Color3.fromRGB(160, 160, 170), accentText = Color3.fromRGB(14, 14, 18),
+				off = Color3.fromRGB(52, 52, 52),
+			})
+		end
+	end
+
 	local gameName = tostring(opts.Game or (entry and entry.name) or "Game")
+	local harvest = {}
+	local harvested = false
+	local function paintTabIcon(tab)
+		if SKIP[tostring(tab.Name)] and tab.Name ~= "Home" then return end
+		local e = matchImage(harvest, tab.Name, "icon")
+		local custom = entry and entry.tabIcons and entry.tabIcons[tab.Name]
+		local id = custom and Skin.Resolve(custom, "icon_" .. game.PlaceId .. "_" .. string.lower(tab.Name))
+		if id then setTabIcon(tab, id) elseif e then setTabIcon(tab, e) end
+	end
 	local order = 0
 	local resolved = {}
 	local pending = {}
@@ -237,6 +358,7 @@ function Skin.Apply(Hub, window, lib, opts)
 			local ok, e = pcall(attach, tab, o)
 			if not ok then warn("[Zentynal Skin] banner failed: " .. tostring(e)) end
 		end
+		if harvested then pcall(paintTabIcon, tab) end
 		return tab
 	end
 
@@ -258,6 +380,18 @@ function Skin.Apply(Hub, window, lib, opts)
 
 	-- art loads in the background so the window opens immediately
 	task.spawn(function()
+		-- the game's own images: tab icons + banners
+		task.wait(1.5) -- let the game's GUI finish loading
+		local okH, h = pcall(harvestGameImages)
+		if okH and type(h) == "table" then harvest = h end
+		harvested = true
+		for _, t in ipairs(window.Tabs or {}) do pcall(paintTabIcon, t) end
+		for _, b in ipairs(Skin.Banners) do
+			if not b.Explicit and not b.Image.Image:match("%S") then
+				local e = matchImage(harvest, b.Tab.Name, "banner")
+				if e then b.Explicit = nil pcall(b.SetImage, b, e.image) end
+			end
+		end
 		for _, a in ipairs(artList) do
 			local id = Skin.Resolve(a, "game_" .. game.PlaceId .. "_" .. (#resolved + 1))
 			if id then resolved[#resolved + 1] = id end
@@ -268,7 +402,7 @@ function Skin.Apply(Hub, window, lib, opts)
 		end
 		for _, b in ipairs(pending) do
 			local id = imageFor(b, b.Index)
-			if id then b:SetImage(id) end
+			if id and b.Image.Image == "" then b:SetImage(id) end
 		end
 	end)
 
