@@ -250,6 +250,16 @@
       "description": "Auto summon, daily rewards, AFK garden, difficulty vote, auto speed, auto skip, auto abilities, auto restart and Discord embed reports on the Zentynal UI."
     },
     {
+      "name": "Steal an Egg",
+      "place_id": 107778070777162,
+      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/StealAnEgg",
+      "premium": false,
+      "status": "online",
+      "version": "1.0.0",
+      "updated": "2026-12-27",
+      "description": "Auto break, auto steal, auto swing, auto collect shell, auto equip, auto claim, auto upgrades, auto buy swords and trails, tracker and more on the Zentynal UI."
+    },
+    {
       "name": "More games soon",
       "tag": "Suggest a game",
       "place_id": null,
