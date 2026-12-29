@@ -10,6 +10,7 @@ local SCRIPT = "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/Ca
 
 local z = genv.Zentynal
 local premium = type(z) == "table" and string.lower(tostring(z.tier or "free")) == "premium"
+warn("[Calamity wrapper] tier=" .. tostring(type(z) == "table" and z.tier) .. " PAID=" .. tostring(premium))
 
 local src = game:HttpGet(SCRIPT)
 src = string.gsub(src, "local PAID = false", "local PAID = " .. tostring(premium), 1)
@@ -21,4 +22,8 @@ if not fn then
 	warn("[Calamity] failed to load: " .. tostring(err))
 	return
 end
-return fn()
+local ok, res = xpcall(fn, function(e) return tostring(e) .. "\n" .. debug.traceback() end)
+if not ok then
+	warn("[Calamity wrapper] script error: " .. tostring(res))
+end
+return res
