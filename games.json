@@ -260,6 +260,19 @@
       "description": "Auto break, auto steal, auto swing, auto collect shell, auto equip, auto claim, auto upgrades, auto buy swords and trails, tracker and more on the Zentynal UI."
     },
     {
+      "name": "Calamity",
+      "place_id": 92364864530407,
+      "place_ids": [
+        92364864530407,
+        113191753203169
+      ],
+      "script": "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/scripts/calamity_loader.lua",
+      "premium": false,
+      "status": "online",
+      "updated": "2026-12-29",
+      "description": "Free script with premium features: auto farm and more. Instant Kill, Boss Hop, Promote, Handover, Rejoin, Auto Load/Slot and the Discord hook need a Zentynal premium key."
+    },
+    {
       "name": "More games soon",
       "tag": "Suggest a game",
       "place_id": null,
