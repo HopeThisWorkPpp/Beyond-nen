@@ -1,9 +1,6 @@
 getfenv().LPH_NO_VIRTUALIZE = function(f) return f end;
 if not game:IsLoaded() then game.Loaded:Wait() end
 local Zentynal = LPH_NO_VIRTUALIZE(function()
-getfenv().LPH_NO_VIRTUALIZE = function(f) return f end;
-if not game:IsLoaded() then game.Loaded:Wait() end
-local Supra = LPH_NO_VIRTUALIZE(function()
 local Icons = (function()
 local Icons = {}
 local ALIAS: { [string]: string } = {
@@ -110,7 +107,6 @@ dashboard = "layout-dashboard",
 key = "key-round",
 }
 export type Glyph = string
-local AssetService = game:GetService("AssetService")
 local SHEET_TILE = 64
 local SHEET_COLS = 16
 local SHEET_PER  = 256
@@ -2062,7 +2058,7 @@ local INDEX = {
 ['sunrise'] = 1943,
 ['sunset'] = 1944,
 ['superscript'] = 1945,
-['supra-mark'] = 1946,
+['zentynal-mark'] = 1946,
 ['swatch-book'] = 1947,
 ['swiss-franc'] = 1948,
 ['switch-camera'] = 1949,
@@ -2384,128 +2380,11 @@ end
 function Icons.cacheSize(): number
 return 0
 end
-local pointerCache: { [string]: any } = {}
-local POINTER = {
-{ 3.2, 1.8 }, { 6.4, 22.0 }, { 10.8, 17.8 }, { 14.6, 25.2 }, { 17.6, 23.8 }, { 13.8, 16.4 }, { 20.0, 15.2 },
-}
-local POINTER_ACCENT = { { 7, 1 }, { 6, 7 } }
-local function pointerSdf(gx: number, gy: number): number
-local n = #POINTER
-local minD = math.huge
-local inside = false
-for i = 1, n do
-local a, b = POINTER[i], POINTER[i % n + 1]
-local ax, ay, bx, by = a[1], a[2], b[1], b[2]
-local ex, ey = bx - ax, by - ay
-local wx, wy = gx - ax, gy - ay
-local t = math.clamp((wx * ex + wy * ey) / (ex * ex + ey * ey), 0, 1)
-local dx, dy = wx - ex * t, wy - ey * t
-local d = dx * dx + dy * dy
-if d < minD then
-minD = d
-end
-if (ay > gy) ~= (by > gy) and gx < (bx - ax) * (gy - ay) / (by - ay) + ax then
-inside = not inside
-end
-end
-local d = math.sqrt(minD)
-return if inside then d else -d
-end
-local function pointerSegDist(gx: number, gy: number, ax: number, ay: number, bx: number, by: number): number
-local ex, ey = bx - ax, by - ay
-local wx, wy = gx - ax, gy - ay
-local t = math.clamp((wx * ex + wy * ey) / (ex * ex + ey * ey), 0, 1)
-local dx, dy = wx - ex * t, wy - ey * t
-return math.sqrt(dx * dx + dy * dy)
-end
-function Icons.pointer(px: number?, a1: Color3?, a2: Color3?): any
-px = math.max(24, math.floor(px or 84))
-a1 = a1 or Color3.fromRGB(226, 44, 58)
-a2 = a2 or Color3.fromRGB(255, 132, 132)
-local key = ("%d@%s@%s"):format(px, a1:ToHex(), a2:ToHex())
-local hit = pointerCache[key]
-if hit then
-return hit
-end
-local buf = buffer.create(px * px * 4)
-local OUT = 0.95
-local BAND = 1.55
-local SHX, SHY, SH_BLUR, SH_ALPHA = 0.7, 1.0, 2.2, 0.38
-local ss = 3
-local n = ss * ss
-local AR, AG, AB = a1.R, a1.G, a1.B
-local BR, BG, BB = a2.R, a2.G, a2.B
-for y = 0, px - 1 do
-for x = 0, px - 1 do
-local cov, sr, sg, sb, sat, sh = 0, 0, 0, 0, 0, 0
-for sy = 0, ss - 1 do
-for sx = 0, ss - 1 do
-local gx = (x + (sx + 0.5) / ss) / px * 24
-local gy = (y + (sy + 0.5) / ss) / px * 24
-local d = pointerSdf(gx, gy)
-local a = math.clamp(d + OUT + 0.5, 0, 1)
-if a > 0 then
-local rimK = math.clamp(d / OUT, 0, 1)
-local body = 1
-if rimK > 0 then
-local ed = math.huge
-for _, e in ipairs(POINTER_ACCENT) do
-local p, q = POINTER[e[1]], POINTER[e[2]]
-local dd = pointerSegDist(gx, gy, p[1], p[2], q[1], q[2])
-if dd < ed then
-ed = dd
-end
-end
-local band = math.clamp(1 - ed / BAND, 0, 1) * rimK
-local t = math.clamp((gx + gy - 4.5) / 37.5, 0, 1)
-local ar = AR + (BR - AR) * t
-local ag = AG + (BG - AG) * t
-local ab = AB + (BB - AB) * t
-local wr = 0.965 + (ar - 0.965) * band
-local wg = 0.953 + (ag - 0.953) * band
-local wb = 0.925 + (ab - 0.925) * band
-local rr = 0.04 + (wr - 0.04) * rimK
-local rg = 0.04 + (wg - 0.04) * rimK
-local rb = 0.047 + (wb - 0.047) * rimK
-cov += a
-sr += rr * a
-sg += rg * a
-sb += rb * a
-sat += a
-end
-end
-local ds = pointerSdf(gx - SHX, gy - SHY)
-sh += math.clamp((ds + OUT + SH_BLUR * 0.5) / SH_BLUR, 0, 1) * SH_ALPHA
-end
-end
-local mainA = cov / n
-local shadowA = sh / n
-local outA = mainA + shadowA * (1 - mainA)
-local i = (y * px + x) * 4
-if outA > 0 and sat > 0 then
-local k = mainA / outA
-buffer.writeu8(buf, i, math.floor(sr / sat * k * 255 + 0.5))
-buffer.writeu8(buf, i + 1, math.floor(sg / sat * k * 255 + 0.5))
-buffer.writeu8(buf, i + 2, math.floor(sb / sat * k * 255 + 0.5))
-buffer.writeu8(buf, i + 3, math.floor(outA * 255 + 0.5))
-elseif shadowA > 0 then
-buffer.writeu8(buf, i, 0)
-buffer.writeu8(buf, i + 1, 0)
-buffer.writeu8(buf, i + 2, 0)
-buffer.writeu8(buf, i + 3, math.floor(shadowA * 255 + 0.5))
-end
-end
-end
-local img = AssetService:CreateEditableImage({ Size = Vector2.new(px, px) })
-img:WritePixelsBuffer(Vector2.zero, Vector2.new(px, px), buf)
-pointerCache[key] = img
-return img
-end
 return Icons
 end)()
 local Fonts = (function()
 local Fonts = {}
-local DIR = "supra_fonts"
+local DIR = "zentynal_fonts"
 local OLD_DIR = "exterium_fonts"
 local SOURCES = {
 Geist = {
@@ -2983,7 +2862,7 @@ end,
 }
 local ok, err = pcall(skin.build, rec, env)
 if not ok then
-warn(("Supra: skin build %q failed: %s"):format(tostring(rec.kind), tostring(err)))
+warn(("Zentynal: skin build %q failed: %s"):format(tostring(rec.kind), tostring(err)))
 end
 end
 function SKIN.clear()
@@ -3047,22 +2926,22 @@ function SOUND.resolve(spec: any): any
 if spec == nil then
 return nil
 end
-assert(type(spec) == "table" and type(spec.Sounds) == "table", "Supra: Sfx needs a Sounds table")
+assert(type(spec) == "table" and type(spec.Sounds) == "table", "Zentynal: Sfx needs a Sounds table")
 local sounds, pack = {}, {}
 for key, item in pairs(spec.Sounds) do
 key = string.lower(tostring(key))
 local id = type(item) == "table" and item.id
 assert(
 type(id) == "string" and (id:match("^rbxassetid://%d+$") or id:sub(1, 12) == "rbxasset://"),
-("Supra: Sfx.Sounds.%s needs an audio id"):format(key)
+("Zentynal: Sfx.Sounds.%s needs an audio id"):format(key)
 )
 sounds[key] = item
 end
 for ev, d in pairs(spec.Defaults or {}) do
 local k = string.lower(tostring(ev))
-assert(EVENTS[k], ("Supra: Sfx.Defaults has unknown event %q"):format(k))
+assert(EVENTS[k], ("Zentynal: Sfx.Defaults has unknown event %q"):format(k))
 local snd = sounds[string.lower(tostring(d.sound))]
-assert(snd, ("Supra: Sfx.Defaults.%s names unknown sound %q"):format(k, tostring(d.sound)))
+assert(snd, ("Zentynal: Sfx.Defaults.%s names unknown sound %q"):format(k, tostring(d.sound)))
 pack[k] = {
 id = snd.id,
 volume = math.clamp(tonumber(snd.volume) or 0.5, 0, 10) * math.clamp(tonumber(d.volume) or 100, 0, 100) / 100,
@@ -3503,7 +3382,7 @@ return cg
 end
 return Players.LocalPlayer:WaitForChild("PlayerGui")
 end
-local previous = _G.__Supra
+local previous = _G.__Zentynal
 if previous then
 if previous.Unload then
 pcall(previous.Unload, previous)
@@ -3521,7 +3400,7 @@ end
 end
 local APP = { conns = {} }
 local Library = { Flags = {}, _internal = APP }
-_G.__Supra = Library
+_G.__Zentynal = Library
 do
 local mobile = false
 local ok, platform = pcall(function()
@@ -3559,7 +3438,7 @@ return input.UserInputType == MB1
 end
 end
 local screen = new("ScreenGui", {
-Name = "SupraUI",
+Name = "ZentynalUI",
 Enabled = false,
 ResetOnSpawn = false,
 IgnoreGuiInset = true,
@@ -3589,31 +3468,28 @@ end
 Hoisted.CURSOR = { enabled = true, visible = false }
 do
 local CURSOR = Hoisted.CURSOR
-local SIZE, HOT_X, HOT_Y = 28, 4, 2
 local icon = new("ImageLabel", {
 Parent = screen,
-Name = "SupraCursor",
+Name = "ZentynalCursor",
 BackgroundTransparency = 1,
 BorderSizePixel = 0,
-Size = UDim2.fromOffset(SIZE, SIZE),
-AnchorPoint = Vector2.new(0, 0),
+Size = UDim2.fromOffset(96, 96),
+AnchorPoint = Vector2.new(0.5, 0.5),
 Position = UDim2.fromOffset(-200, -200),
 ZIndex = 1000,
 Visible = false,
-ImageColor3 = Color3.new(1, 1, 1),
+Image = "rbxasset://textures/Cursors/KeyboardMouse/ArrowFarCursor.png",
 })
 local cursorScale = new("UIScale", { Parent = icon })
-local usable = false
-local function redraw(a1: Color3, a2: Color3)
-local ok, img = pcall(Icons.pointer, 84, a1, a2)
-if not ok or not img then
-return
-end
-usable = pcall(function()
-icon.ImageContent = Content.fromObject(img)
+local tint = new("UIGradient", { Parent = icon, Rotation = 60 })
+onAccent(function(a1: Color3, a2: Color3)
+tint.Color = ColorSequence.new({
+ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+ColorSequenceKeypoint.new(0.52, Color3.new(1, 1, 1)),
+ColorSequenceKeypoint.new(0.72, a1),
+ColorSequenceKeypoint.new(1, a2),
+})
 end)
-end
-onAccent(redraw)
 local conn: RBXScriptConnection? = nil
 local hidden = false
 local function setHidden(hide: boolean)
@@ -3625,15 +3501,15 @@ UserInputService.MouseIconEnabled = not hide
 end
 local function step()
 local p = UserInputService:GetMouseLocation()
-icon.Position = UDim2.fromOffset(math.floor(p.X + 0.5) - HOT_X, math.floor(p.Y + 0.5) - HOT_Y)
+icon.Position = UDim2.fromOffset(math.floor(p.X + 0.5), math.floor(p.Y + 0.5))
+setHidden(icon.IsLoaded)
 end
 local function refresh()
-local on = usable and CURSOR.enabled and not APP.mobile and screen.Enabled and root.Visible and APP.shown == true
+local on = CURSOR.enabled and not APP.mobile and screen.Enabled and root.Visible and APP.shown == true
 if on then
 if not CURSOR.visible then
 CURSOR.visible = true
 icon.Visible = true
-setHidden(true)
 step()
 conn = RunService.RenderStepped:Connect(step)
 end
@@ -3870,7 +3746,7 @@ ZIndex = 4,
 })
 function Hoisted.brandLogo(tile: Frame, z: number, size: number?, x: number?, y: number?): ImageLabel?
 local sz = size or 18
-local ok, mark = pcall(Icons.draw, tile, "supra-mark", T.ink, nil, x or 0, y or 0, z, sz)
+local ok, mark = pcall(Icons.draw, tile, "zentynal-mark", T.ink, nil, x or 0, y or 0, z, sz)
 if not ok or not mark then
 return nil
 end
@@ -3900,7 +3776,7 @@ ZIndex = 6,
 })
 Hoisted.tileMark = Hoisted.brandLogo(Hoisted.tile, 7, 24, 2, 2)
 Hoisted.tileLetter.Visible = Hoisted.tileMark == nil
-local brandText = label(brand, "Supra", 15, T.ink, Enum.FontWeight.SemiBold, 5)
+local brandText = label(brand, "Zentynal", 15, T.ink, Enum.FontWeight.SemiBold, 5)
 brandText.Position = UDim2.fromOffset(38, 0)
 brandText.Size = UDim2.new(1, -38, 1, 0)
 makeDraggable(hit(brand, 7))
@@ -6220,7 +6096,7 @@ local function safeTick()
 local ok, err = pcall(tick)
 if not ok and not said then
 said = true
-warn("Supra: kaitun card: " .. tostring(err))
+warn("Zentynal: kaitun card: " .. tostring(err))
 end
 end
 local acc = 0
@@ -6314,8 +6190,8 @@ local SETTERS: { [string]: (any) -> boolean } = {}
 local TIER: any = {
 premium = false,
 title = "Premium feature",
-message = "Purchase Supra Premium in the Discord to use this feature. Invite copied to your clipboard.",
-invite = "https://discord.com/invite/2dNHkffzEV",
+message = "Purchase Zentynal Premium in the Discord to use this feature. Invite copied to your clipboard.",
+invite = "https://discord.gg/gyxMuJcUU6",
 copyInvite = true,
 duration = 5,
 onLocked = nil,
@@ -6746,7 +6622,7 @@ entry.name, entry.lname = s, string.lower(s)
 end
 end
 function api:SetDesc(s: string)
-assert(desc ~= nil, "Supra: SetDesc needs a row made with a Desc")
+assert(desc ~= nil, "Zentynal: SetDesc needs a row made with a Desc")
 descNow = s
 if entry then
 entry.ldesc = string.lower(s)
@@ -6798,7 +6674,7 @@ src, want = src[1], src[2]
 end
 assert(
 type(src) == "table" and type(src.OnChanged) == "function",
-"Supra: Requires takes an element, or { element, value }"
+"Zentynal: Requires takes an element, or { element, value }"
 )
 local child = src.card == c and src.row ~= nil
 local token, first = 0, true
@@ -6897,7 +6773,7 @@ local t = TIER
 if t.onLocked then
 local ok, err = pcall(t.onLocked, api)
 if not ok then
-warn(("Supra: OnLocked: %s"):format(tostring(err)))
+warn(("Zentynal: OnLocked: %s"):format(tostring(err)))
 end
 return
 end
@@ -9041,7 +8917,7 @@ marker: Frame?,
 }
 Hoisted.unsaved = {}
 local function flagFor(c, o): string
-assert(type(o) == "table" and type(o.Name) == "string", "Supra: elements need a Name")
+assert(type(o) == "table" and type(o.Name) == "string", "Zentynal: elements need a Name")
 local flag = o.Flag or (c.path .. "." .. o.Name)
 Hoisted.unsaved[flag] = o.Save == false or nil
 return flag
@@ -9069,7 +8945,7 @@ end
 local PENDING: { [string]: any } = {}
 local function expose(el: any, setter: (any) -> boolean)
 if SETTERS[el.Flag] then
-error(("Supra: flag %q is used twice; give one of them its own Flag"):format(el.Flag), 3)
+error(("Zentynal: flag %q is used twice; give one of them its own Flag"):format(el.Flag), 3)
 end
 local guard = function(v: any): boolean
 if el.Locked == true then
@@ -9083,7 +8959,7 @@ end
 SETTERS[el.Flag] = guard
 function el:Set(v: any)
 if not guard(v) then
-error(("Supra: %s cannot be set to %s%s"):format(el.Flag, tostring(v), if el.Locked == true then " while locked" else ""), 2)
+error(("Zentynal: %s cannot be set to %s%s"):format(el.Flag, tostring(v), if el.Locked == true then " while locked" else ""), 2)
 end
 end
 function el:Get(): any
@@ -9099,7 +8975,7 @@ pcall(guard, saved)
 end
 return el
 end
-local CONFIG = { folder = "Supra" }
+local CONFIG = { folder = "Zentynal" }
 local function sanitiseName(s: string): string
 return (string.gsub((string.gsub(s, '[\\/:*?"<>|]', "_")), "^%s*(.-)%s*$", "%1"))
 end
@@ -9122,7 +8998,7 @@ end
 local Window, Page, Tab, Card = {}, {}, {}, {}
 Window.__index, Page.__index, Tab.__index, Card.__index = Window, Page, Tab, Card
 function Window:SetTier(tier: string)
-assert(tier == "free" or tier == "premium", 'Supra: SetTier takes "free" or "premium"')
+assert(tier == "free" or tier == "premium", 'Zentynal: SetTier takes "free" or "premium"')
 TIER.premium = tier == "premium"
 Hoisted.applyTier()
 end
@@ -9130,36 +9006,36 @@ function Window:GetTier(): string
 return if TIER.premium then "premium" else "free"
 end
 function Window:SetUpgrade(o: any)
-assert(type(o) == "table", "Supra: SetUpgrade takes a table")
+assert(type(o) == "table", "Zentynal: SetUpgrade takes a table")
 if o.Title ~= nil then
-assert(type(o.Title) == "string", "Supra: Upgrade Title is a string")
+assert(type(o.Title) == "string", "Zentynal: Upgrade Title is a string")
 TIER.title = o.Title
 end
 if o.Message ~= nil then
-assert(type(o.Message) == "string", "Supra: Upgrade Message is a string")
+assert(type(o.Message) == "string", "Zentynal: Upgrade Message is a string")
 TIER.message = o.Message
 end
 if o.Invite ~= nil then
-assert(type(o.Invite) == "string", "Supra: Upgrade Invite is a string")
+assert(type(o.Invite) == "string", "Zentynal: Upgrade Invite is a string")
 TIER.invite = o.Invite
 end
 if o.CopyInvite ~= nil then
-assert(type(o.CopyInvite) == "boolean", "Supra: Upgrade CopyInvite is true or false")
+assert(type(o.CopyInvite) == "boolean", "Zentynal: Upgrade CopyInvite is true or false")
 TIER.copyInvite = o.CopyInvite
 end
 if o.Duration ~= nil then
-assert(type(o.Duration) == "number" and o.Duration >= 0, "Supra: Upgrade Duration is seconds, or 0 to stay")
+assert(type(o.Duration) == "number" and o.Duration >= 0, "Zentynal: Upgrade Duration is seconds, or 0 to stay")
 TIER.duration = o.Duration
 end
 if o.OnLocked ~= nil then
-assert(type(o.OnLocked) == "function" or o.OnLocked == false, "Supra: Upgrade OnLocked is a function or false")
+assert(type(o.OnLocked) == "function" or o.OnLocked == false, "Zentynal: Upgrade OnLocked is a function or false")
 TIER.onLocked = if type(o.OnLocked) == "function" then o.OnLocked else nil
 end
 end
 local windowMade = false
 local lanes: { [string]: number }, laneCount, lane = {}, 0, 0
 function Window:Page(o: { Name: string, Icon: string?, Section: string? })
-assert(type(o) == "table" and type(o.Name) == "string", "Supra: Page needs a Name")
+assert(type(o) == "table" and type(o.Name) == "string", "Zentynal: Page needs a Name")
 local i = #navItems + 1
 if o.Section and lanes[o.Section] then
 lane = lanes[o.Section]
@@ -9210,7 +9086,7 @@ end)
 return setmetatable({ index = i, path = o.Name }, Page)
 end
 function Page:Tab(o: { Name: string })
-assert(type(o) == "table" and type(o.Name) == "string", "Supra: Tab needs a Name")
+assert(type(o) == "table" and type(o.Name) == "string", "Zentynal: Tab needs a Name")
 local i = self.index
 local j = #tabButtons[i] + 1
 local page, cols, list = Hoisted.buildTabPage(o.Name)
@@ -9247,10 +9123,10 @@ function Tab:Select()
 setActiveNav(self.pageIndex, self.tabIndex)
 end
 function Tab:Card(o: { Name: string, Icon: string?, Side: number? })
-assert(type(o) == "table" and type(o.Name) == "string", "Supra: Card needs a Name")
+assert(type(o) == "table" and type(o.Name) == "string", "Zentynal: Card needs a Name")
 local counts = self.counts
 local side = o.Side or (if counts[1] <= counts[2] then 1 else 2)
-assert(side == 1 or side == 2, "Supra: Card Side is 1 (left) or 2 (right)")
+assert(side == 1 or side == 2, "Zentynal: Card Side is 1 (left) or 2 (right)")
 counts[side] += 1
 self.made += 1
 local frame, body, expand = Hoisted.buildCard(self.cols[side], o.Name, o.Icon, self.made)
@@ -9350,8 +9226,8 @@ end)
 if o.Bind == nil then
 return el
 end
-assert(o.Bind == false or validKey(o.Bind), ("Supra: %q is not a key name"):format(tostring(o.Bind)))
-assert(o.Mode == nil or o.Mode == "Toggle" or o.Mode == "Hold", "Supra: Mode is \"Toggle\" or \"Hold\"")
+assert(o.Bind == false or validKey(o.Bind), ("Zentynal: %q is not a key name"):format(tostring(o.Bind)))
+assert(o.Mode == nil or o.Mode == "Toggle" or o.Mode == "Hold", "Zentynal: Mode is \"Toggle\" or \"Hold\"")
 local bindEl = newElement(el.Flag .. ".Bind", o.Bind, nil)
 local bind: Bind = { key = o.Bind or nil, held = false, down = function() end, rs = rs }
 if o.Mode == "Hold" then
@@ -9384,8 +9260,8 @@ end
 function Card:Slider(o)
 local flag = flagFor(self, o)
 local min, max, step = o.Min, o.Max, o.Step or 1
-assert(type(min) == "number" and type(max) == "number" and min < max, "Supra: Slider needs Min < Max")
-assert(type(step) == "number" and step > 0, "Supra: Slider Step must be above 0")
+assert(type(min) == "number" and type(max) == "number" and min < max, "Zentynal: Slider needs Min < Max")
+assert(type(step) == "number" and step > 0, "Zentynal: Slider Step must be above 0")
 local unit = o.Unit or ""
 local el = newElement(flag, Hoisted.snapValue(o.Default or min, min, max, step), o.Callback)
 local row, title, marker, rs = rowBase(self, o, "slider", el)
@@ -9420,21 +9296,21 @@ return a:lower() < b:lower()
 end)
 return names
 end
-assert(players or type(o.Options) == "table", "Supra: Dropdown needs Options")
-assert(not (players and o.Default ~= nil), "Supra: a Players dropdown starts empty")
+assert(players or type(o.Options) == "table", "Zentynal: Dropdown needs Options")
+assert(not (players and o.Default ~= nil), "Zentynal: a Players dropdown starts empty")
 local options = if players then others() else table.clone(o.Options)
 local multi = o.Multi == true
 local allowNone = o.AllowNone == true or (players and o.AllowNone ~= false)
 if multi and o.Default then
 for _, v in ipairs(o.Default) do
-assert(table.find(options, v), ("Supra: %q is not an option of %s"):format(tostring(v), flag))
+assert(table.find(options, v), ("Zentynal: %q is not an option of %s"):format(tostring(v), flag))
 end
 end
 local default = fitDropdown(options, multi, allowNone, if o.Default ~= nil then o.Default elseif multi then {} else false)
 if default == nil and o.Default == nil then
 default = options[1]
 end
-assert(default ~= nil, ("Supra: Default of %s is not one of its Options"):format(flag))
+assert(default ~= nil, ("Zentynal: Default of %s is not one of its Options"):format(flag))
 local el = newElement(flag, default, o.Callback)
 local row, title, marker, rs = rowBase(self, o, "dropdown", el)
 el.marker = marker
@@ -9523,11 +9399,11 @@ end
 function Card:Colour(o)
 local flag = flagFor(self, o)
 local default = o.Default or Color3.new(1, 1, 1)
-assert(typeof(default) == "Color3", "Supra: Colour Default must be a Color3")
+assert(typeof(default) == "Color3", "Zentynal: Colour Default must be a Color3")
 local alpha = o.Transparency
 assert(
 alpha == nil or (type(alpha) == "number" and alpha >= 0 and alpha <= 1),
-"Supra: Colour Transparency is a number from 0 to 1"
+"Zentynal: Colour Transparency is a number from 0 to 1"
 )
 local cb, alphaEl = o.Callback, nil
 local el = newElement(flag, default, if cb and alpha
@@ -9595,7 +9471,7 @@ end
 function Card:Keybind(o)
 local flag = flagFor(self, o)
 local default = if o.Default == nil then false else o.Default
-assert(default == false or validKey(default), ("Supra: %q is not a key name"):format(tostring(default)))
+assert(default == false or validKey(default), ("Zentynal: %q is not a key name"):format(tostring(default)))
 local el = newElement(flag, default, o.Changed)
 local row, title, marker, rs = rowBase(self, o, "keybind", el)
 el.marker = marker
@@ -9625,8 +9501,8 @@ return true
 end)
 end
 function Card:Button(o)
-assert(type(o) == "table" and type(o.Name) == "string", "Supra: elements need a Name")
-assert(o.Icon == nil or Icons.exists(o.Icon), ("Supra: unknown icon %q"):format(tostring(o.Icon)))
+assert(type(o) == "table" and type(o.Name) == "string", "Zentynal: elements need a Name")
+assert(o.Icon == nil or Icons.exists(o.Icon), ("Zentynal: unknown icon %q"):format(tostring(o.Icon)))
 local text = o.Text or "Run"
 local api = {}
 local row, title, _, rs = rowBase(self, o, "button", api)
@@ -9790,12 +9666,12 @@ local numeric, live, max = o.Numeric == true, o.Live == true, o.MaxLength
 local clear = o.ClearTextOnFocus == true
 assert(
 max == nil or (type(max) == "number" and max >= 1 and max == math.floor(max)),
-"Supra: MaxLength is a whole number of characters"
+"Zentynal: MaxLength is a whole number of characters"
 )
 local default = if o.Default ~= nil then o.Default elseif numeric then 0 else ""
 assert(
 type(default) == (if numeric then "number" else "string"),
-"Supra: Textbox Default must be a " .. (if numeric then "number" else "string")
+"Zentynal: Textbox Default must be a " .. (if numeric then "number" else "string")
 )
 local el = newElement(flag, default, o.Callback)
 local row, title, marker, rs = rowBase(self, o, "textbox", el)
@@ -9894,7 +9770,7 @@ return true
 end)
 end
 function Card:Label(o)
-assert(type(o) == "table" and type(o.Name) == "string", "Supra: elements need a Name")
+assert(type(o) == "table" and type(o.Name) == "string", "Zentynal: elements need a Name")
 local api = {}
 local row, title, _, rs = rowBase(self, o, "label", api)
 title.Size = UDim2.new(0.55, -14, 0, 17)
@@ -9976,7 +9852,7 @@ end
 return out
 end
 function Card:Order(o)
-assert(type(o) == "table" and type(o.Name) == "string", "Supra: elements need a Name")
+assert(type(o) == "table" and type(o.Name) == "string", "Zentynal: elements need a Name")
 self.rows += 1
 local PITCH = if APP.mobile then 42 else 36
 local holder = new("Frame", { Parent = self.body, Name = "Order_" .. o.Name, LayoutOrder = self.rows, BackgroundTransparency = 1, ZIndex = 6 })
@@ -10112,7 +9988,7 @@ api:SetItems(o.Items or {})
 return api
 end
 function Card:Paragraph(o)
-assert(type(o) == "table" and type(o.Text) == "string", "Supra: a Paragraph needs Text")
+assert(type(o) == "table" and type(o.Text) == "string", "Zentynal: a Paragraph needs Text")
 self.rows += 1
 local row = new("Frame", {
 Parent = self.body,
@@ -10175,7 +10051,7 @@ return api
 end
 function Card:Divider(o)
 o = o or {}
-assert(o.Text == nil or type(o.Text) == "string", "Supra: a Divider's Text is a string")
+assert(o.Text == nil or type(o.Text) == "string", "Zentynal: a Divider's Text is a string")
 self.rows += 1
 local row = new("Frame", {
 Parent = self.body,
@@ -10277,7 +10153,7 @@ do
 local SIZE = 48
 local button = new("Frame", {
 Parent = screen,
-Name = "SupraMobileToggle",
+Name = "ZentynalMobileToggle",
 Visible = false,
 Size = UDim2.fromOffset(SIZE, SIZE),
 BorderSizePixel = 0,
@@ -10286,7 +10162,7 @@ ZIndex = 60,
 corner(button, -1)
 accentFill(button, 12)
 stroke(button, T.white, 2, 0.7)
-local okMark, mark = pcall(Icons.draw, button, "supra-mark", T.white, nil, 10, 10, 62, 28)
+local okMark, mark = pcall(Icons.draw, button, "zentynal-mark", T.white, nil, 10, 10, 62, 28)
 if not okMark or not mark then
 new("TextLabel", {
 Parent = button,
@@ -10375,7 +10251,7 @@ refreshButton()
 end
 do
 local Lighting = game:GetService("Lighting")
-local NAME = "SupraBlur" .. HttpService:GenerateGUID(false)
+local NAME = "ZentynalBlur" .. HttpService:GenerateGUID(false)
 local tray = segment.Parent :: Frame
 local on, bound, active = false, false, false
 local dof: DepthOfFieldEffect? = nil
@@ -10604,13 +10480,13 @@ end)
 return f
 end
 function Library:Notify(o)
-assert(type(o) == "table" and type(o.Title) == "string", "Supra: Notify needs a Title")
+assert(type(o) == "table" and type(o.Title) == "string", "Zentynal: Notify needs a Title")
 local kind = KINDS[o.Kind or "Info"]
-assert(kind, "Supra: Kind is Info, Success, Warning or Error")
-assert(o.Icon == nil or Icons.exists(o.Icon), ("Supra: unknown icon %q"):format(tostring(o.Icon)))
+assert(kind, "Zentynal: Kind is Info, Success, Warning or Error")
+assert(o.Icon == nil or Icons.exists(o.Icon), ("Zentynal: unknown icon %q"):format(tostring(o.Icon)))
 Hoisted.SOUND.play("notify" .. string.lower(tostring(o.Kind or "Info")))
 local duration = if o.Duration ~= nil then o.Duration else kind.duration
-assert(type(duration) == "number" and duration >= 0, "Supra: Duration is seconds, or 0 to stay")
+assert(type(duration) == "number" and duration >= 0, "Zentynal: Duration is seconds, or 0 to stay")
 stack = stack or makeStack()
 local a, b = kind.a or T.a1, kind.b or T.a2
 local ink = if not TH.isLight() then pair(a, b) else pair(kind.la or darker(a), kind.lb or darker(b))
@@ -10769,10 +10645,10 @@ end,
 end
 end
 function Library:Dialog(o)
-assert(type(o) == "table" and type(o.Title) == "string", "Supra: a Dialog needs a Title")
-assert(o.Text == nil or type(o.Text) == "string", "Supra: a Dialog's Text is a string")
+assert(type(o) == "table" and type(o.Title) == "string", "Zentynal: a Dialog needs a Title")
+assert(o.Text == nil or type(o.Text) == "string", "Zentynal: a Dialog's Text is a string")
 local buttons = o.Buttons or { { Text = "OK", Primary = true } }
-assert(type(buttons) == "table" and #buttons > 0, "Supra: a Dialog's Buttons is a list of buttons")
+assert(type(buttons) == "table" and #buttons > 0, "Zentynal: a Dialog's Buttons is a list of buttons")
 local veil = new("TextButton", {
 Parent = root,
 Name = "Dialog",
@@ -10845,7 +10721,7 @@ veil:Destroy()
 end)
 end
 for i, b in ipairs(buttons) do
-assert(type(b) == "table" and type(b.Text) == "string", "Supra: a Dialog button needs Text")
+assert(type(b) == "table" and type(b.Text) == "string", "Zentynal: a Dialog button needs Text")
 local box = new("Frame", {
 Parent = row,
 LayoutOrder = i,
@@ -10909,12 +10785,12 @@ for _, c in ipairs(APP.conns) do
 c:Disconnect()
 end
 screen:Destroy()
-if _G.__Supra == self then
-_G.__Supra = nil
+if _G.__Zentynal == self then
+_G.__Zentynal = nil
 end
 local genv = (getgenv and getgenv()) or _G
-if type(genv.Supra) == "table" and type(genv.Supra.loaded) == "table" then
-genv.Supra.loaded = {}
+if type(genv.Zentynal) == "table" and type(genv.Zentynal.loaded) == "table" then
+genv.Zentynal.loaded = {}
 end
 end
 local loadSettings, runAutoload
@@ -10944,7 +10820,7 @@ end
 end
 end
 local function migrateLegacy()
-if CONFIG.folder ~= "Supra" or not filesOk or not isfolder("Exterium") then
+if CONFIG.folder ~= "Zentynal" or not filesOk or not isfolder("Exterium") then
 return
 end
 pcall(function()
@@ -10954,21 +10830,21 @@ if isfile(from) and not isfile(to) then
 writefile(to, readfile(from))
 end
 end
-carry("Exterium/settings.json", "Supra/settings.json")
-carry("Exterium/autoload.txt", "Supra/autoload.txt")
+carry("Exterium/settings.json", "Zentynal/settings.json")
+carry("Exterium/autoload.txt", "Zentynal/autoload.txt")
 local ok, list = pcall(listfiles, "Exterium/configs")
 if ok and type(list) == "table" then
 for _, path in ipairs(list) do
 local name = string.match(path, "[^/\\]+$")
 if name then
-carry(path, "Supra/configs/" .. name)
+carry(path, "Zentynal/configs/" .. name)
 end
 end
 end
 end)
 end
 local function isSetting(flag: string): boolean
-return string.match(flag, "^Supra%.[^.]+$") ~= nil
+return string.match(flag, "^Zentynal%.[^.]+$") ~= nil
 end
 local function saveConfig(name: string)
 local flags = {}
@@ -10983,7 +10859,7 @@ end
 local function loadConfig(name: string, pending: boolean?): (number, number)
 local data = HttpService:JSONDecode(readfile(configPath(name)))
 if type(data) ~= "table" or type(data.flags) ~= "table" then
-error("not an Supra config", 0)
+error("not an Zentynal config", 0)
 end
 local applied, skipped = 0, 0
 for flag, raw in pairs(data.flags) do
@@ -11050,8 +10926,8 @@ settingsPath(),
 HttpService:JSONEncode({
 theme = if TH.family().name ~= TH.default then TH.family().name else nil,
 light = if TH.isLight() then true else nil,
-menuKey = if Library.Flags["Supra.MenuKey"] ~= MENU_KEY
-then Library.Flags["Supra.MenuKey"]
+menuKey = if Library.Flags["Zentynal.MenuKey"] ~= MENU_KEY
+then Library.Flags["Zentynal.MenuKey"]
 else nil,
 accent = if T.a1:ToHex() ~= ra1:ToHex() or T.a2:ToHex() ~= ra2:ToHex()
 then { T.a1:ToHex(), T.a2:ToHex() }
@@ -11060,10 +10936,10 @@ uiScale = if math.abs(rootScale.Scale - 1) > 0.001
 then (APP.chosenScale or math.floor(rootScale.Scale * 100 + 0.5) / 100)
 else nil,
 transparency = if GLASS.t > 0 then math.floor(GLASS.t * 100 + 0.5) else nil,
-blur = if Library.Flags["Supra.Blur"] then true else nil,
-keybindList = if Library.Flags["Supra.KeybindList"] then true else nil,
+blur = if Library.Flags["Zentynal.Blur"] then true else nil,
+keybindList = if Library.Flags["Zentynal.KeybindList"] then true else nil,
 sfx = Hoisted.SOUND.save(),
-cursor = if Library.Flags["Supra.Cursor"] == false then false else nil,
+cursor = if Library.Flags["Zentynal.Cursor"] == false then false else nil,
 keybindPos = if UDim2.fromOffset(kp.X, kp.Y) ~= KEYLIST.home then { kp.X, kp.Y } else nil,
 layout = DOCK.save(),
 locked = if APP.locked then true else nil,
@@ -11078,7 +10954,7 @@ KEYLIST.dropped = saveSettingsSoon
 DOCK.changed = saveSettingsSoon
 APP.hud.changed = saveSettingsSoon
 APP.hud.requestVisible = function(on: boolean)
-SETTERS["Supra.Hud"](on)
+SETTERS["Zentynal.Hud"](on)
 end
 local function settingsCard(k: number, name: string, icon: string, order: number)
 local tab = SETTINGS_TABS[k]
@@ -11087,7 +10963,7 @@ GLASS.drop(frame)
 return setmetatable({
 body = body,
 rows = 0,
-path = "Supra",
+path = "Zentynal",
 search = {
 path = tab.name .. " › " .. name,
 lcard = string.lower(name),
@@ -11105,7 +10981,7 @@ interfaceCard:Keybind({
 Name = "Menu key",
 Desc = "Shows and hides the window",
 Default = MENU_KEY,
-Flag = "Supra.MenuKey",
+Flag = "Zentynal.MenuKey",
 Callback = function()
 Library:Toggle()
 end,
@@ -11118,7 +10994,7 @@ Name = "Theme",
 Desc = "Colour family, in dark or light",
 Options = TH.names,
 Default = TH.default,
-Flag = "Supra.Theme",
+Flag = "Zentynal.Theme",
 Callback = function(v)
 local hasLight = TH.variants[v .. " Light"] ~= nil
 Hoisted.setTheme(if TH.isLight() and hasLight then v .. " Light" else v)
@@ -11133,7 +11009,7 @@ end,
 lightSwitch = interfaceCard:Toggle({
 Name = "Light mode",
 Desc = LIGHT_DESC,
-Flag = "Supra.LightMode",
+Flag = "Zentynal.LightMode",
 Callback = function(on)
 local fam = themePick:Get()
 if on and not TH.variants[fam .. " Light"] then
@@ -11149,50 +11025,50 @@ local fam = themePick:Get()
 if not TH.variants[fam .. " Light"] then
 return Library:Notify({ Title = "Dark only", Text = fam .. " has no light twin" })
 end
-SETTERS["Supra.LightMode"](not TH.isLight())
+SETTERS["Zentynal.LightMode"](not TH.isLight())
 end)
 function Library:AddSkin(themeName: string, skin: any)
-assert(not windowMade, "Supra: AddSkin goes before Window()")
+assert(not windowMade, "Zentynal: AddSkin goes before Window()")
 local fam = TH.byName[themeName]
-assert(fam, ("Supra: no theme named %q"):format(tostring(themeName)))
-assert(type(skin) == "table" and type(skin.build) == "function", "Supra: AddSkin needs a skin with build(rec, env)")
+assert(fam, ("Zentynal: no theme named %q"):format(tostring(themeName)))
+assert(type(skin) == "table" and type(skin.build) == "function", "Zentynal: AddSkin needs a skin with build(rec, env)")
 fam.skin = skin
 end
 function Library:AddTheme(spec)
-assert(not windowMade, "Supra: AddTheme goes before Window()")
-assert(type(spec) == "table" and type(spec.Name) == "string", "Supra: AddTheme needs a Name")
+assert(not windowMade, "Zentynal: AddTheme goes before Window()")
+assert(type(spec) == "table" and type(spec.Name) == "string", "Zentynal: AddTheme needs a Name")
 local name = spec.Name
-assert(name ~= "" and not TH.byName[name] and not TH.isLight(name), ("Supra: theme name %q is taken"):format(name))
-assert(spec.Font == nil or type(spec.Font) == "string", "Supra: a theme's Font is a family name or content id")
+assert(name ~= "" and not TH.byName[name] and not TH.isLight(name), ("Zentynal: theme name %q is taken"):format(name))
+assert(spec.Font == nil or type(spec.Font) == "string", "Zentynal: a theme's Font is a family name or content id")
 local function colour(v: any, what: string): Color3
 local c = if type(v) == "string" then select(2, pcall(Color3.fromHex, v)) else v
-assert(typeof(c) == "Color3", ("Supra: %s of theme %s is not a colour"):format(what, name))
+assert(typeof(c) == "Color3", ("Zentynal: %s of theme %s is not a colour"):format(what, name))
 return c
 end
 local function roles(src: any, which: string)
-assert(type(src) == "table", ("Supra: theme %s needs %s roles"):format(name, which))
+assert(type(src) == "table", ("Zentynal: theme %s needs %s roles"):format(name, which))
 local out, seen = {}, { ffffff = "white", ["000000"] = "black" }
 for k in pairs(TH.variants[TH.names[1]]) do
 local c = colour(src[k], which .. "." .. k)
 local hex = c:ToHex():lower()
-assert(not seen[hex], ("Supra: %s.%s of theme %s is the same as %s"):format(which, k, name, seen[hex] or ""))
+assert(not seen[hex], ("Zentynal: %s.%s of theme %s is the same as %s"):format(which, k, name, seen[hex] or ""))
 seen[hex], out[k] = k, c
 end
 return out
 end
 local dark = roles(spec.Dark, "Dark")
 local light = spec.Light ~= nil and roles(spec.Light, "Light")
-assert(type(spec.Accent) == "table", ("Supra: theme %s needs an Accent pair"):format(name))
+assert(type(spec.Accent) == "table", ("Zentynal: theme %s needs an Accent pair"):format(name))
 local a1, a2 = colour(spec.Accent[1], "Accent[1]"), colour(spec.Accent[2], "Accent[2]")
 for _, v in ipairs({ dark, light or {} }) do
 for k, c in pairs(v) do
 local h = c:ToHex()
-assert(h ~= a1:ToHex() and h ~= a2:ToHex(), ("Supra: %s of theme %s is its accent colour"):format(k, name))
+assert(h ~= a1:ToHex() and h ~= a2:ToHex(), ("Zentynal: %s of theme %s is its accent colour"):format(k, name))
 end
 end
 local fontId = spec.Font and Fonts.id(spec.Font)
 if fontId and not Fonts.loads(fontId) then
-warn(("Supra: theme %s's font %q did not load; it uses the window's"):format(name, spec.Font))
+warn(("Zentynal: theme %s's font %q did not load; it uses the window's"):format(name, spec.Font))
 fontId = nil
 end
 local sfx = Hoisted.SOUND.resolve(spec.Sfx)
@@ -11268,7 +11144,7 @@ Min = SCALE_MIN,
 Max = 150,
 Unit = "%",
 Default = 100,
-Flag = "Supra.UIScale",
+Flag = "Zentynal.UIScale",
 Callback = function(v)
 if APP.autoFit == nil or math.abs(v / 100 - APP.autoFit) > 0.005 then
 APP.autoFit = nil
@@ -11276,7 +11152,7 @@ end
 local room = screen.AbsoluteSize
 local fits = math.max(SCALE_MIN, math.floor(math.min(room.X / root.Size.X.Offset, room.Y / root.Size.Y.Offset) * 100))
 if v > fits then
-SETTERS["Supra.UIScale"](fits)
+SETTERS["Zentynal.UIScale"](fits)
 return
 end
 local held = UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
@@ -11318,7 +11194,7 @@ Min = 0,
 Max = 80,
 Unit = "%",
 Default = 0,
-Flag = "Supra.Transparency",
+Flag = "Zentynal.Transparency",
 Callback = function(v)
 GLASS.set(v / 100)
 if blurSwitch then
@@ -11330,7 +11206,7 @@ end,
 blurSwitch = interfaceCard:Toggle({
 Name = "Blur",
 Desc = "Blurs the game (quality 8+ required)",
-Flag = "Supra.Blur",
+Flag = "Zentynal.Blur",
 Callback = function(on)
 GLASS.blur(on)
 saveSettingsSoon()
@@ -11351,7 +11227,7 @@ end,
 interfaceCard:Toggle({
 Name = "Keybind list",
 Desc = if APP.mobile then "Tappable list of key-bound toggles" else "Shows the bound toggles that are on",
-Flag = "Supra.KeybindList",
+Flag = "Zentynal.KeybindList",
 Callback = function(on)
 KEYLIST.setOn(on)
 saveSettingsSoon()
@@ -11359,8 +11235,8 @@ end,
 })
 interfaceCard:Toggle({
 Name = "Custom cursor",
-Desc = "Pixel-art pointer while the window is open (desktop only)",
-Flag = "Supra.Cursor",
+Desc = "Arrow in your accent colour while the window is open (desktop only)",
+Flag = "Zentynal.Cursor",
 Default = true,
 Callback = function(on)
 Hoisted.CURSOR.setOn(on)
@@ -11370,7 +11246,7 @@ end,
 interfaceCard:Toggle({
 Name = "Kaitun Card",
 Desc = "Shows what a kaitun is doing, outside the window",
-Flag = "Supra.Hud",
+Flag = "Zentynal.Hud",
 Default = true,
 Callback = function(on)
 APP.hud.setVisible(on)
@@ -11380,7 +11256,7 @@ end,
 local lockSwitch = interfaceCard:Toggle({
 Name = "Lock layout",
 Desc = "Holds the sidebar and tab strips where they are; the window still moves and resizes",
-Flag = "Supra.LockLayout",
+Flag = "Zentynal.LockLayout",
 Callback = function(on)
 DOCK.lock(on)
 saveSettingsSoon()
@@ -11401,7 +11277,7 @@ local SOUND = Hoisted.SOUND
 local soundsOn = interfaceCard:Toggle({
 Name = "Sounds",
 Desc = "Menu open and close, switches and warnings",
-Flag = "Supra.Sounds",
+Flag = "Zentynal.Sounds",
 Default = true,
 Callback = function(on)
 SOUND.enabled = on
@@ -11416,7 +11292,7 @@ Max = 100,
 Step = 5,
 Unit = "%",
 Default = math.floor(SOUND.volume + 0.5),
-Flag = "Supra.SoundVolume",
+Flag = "Zentynal.SoundVolume",
 Callback = function(v)
 SOUND.volume = v
 saveSettingsSoon()
@@ -11445,7 +11321,7 @@ end
 local autoloadButton
 local function paintAutoload()
 local current = readAutoload()
-local picked = Library.Flags["Supra.Config"]
+local picked = Library.Flags["Zentynal.Config"]
 autoloadButton:SetDesc(if current then current .. " loads on start" else "Nothing loads on start")
 autoloadButton:SetText(if current and (not picked or picked == current) then "Clear" else "Set")
 end
@@ -11454,7 +11330,7 @@ Name = "Config",
 Desc = "Saved in the script's folder",
 Options = {},
 AllowNone = true,
-Flag = "Supra.Config",
+Flag = "Zentynal.Config",
 Callback = function()
 paintAutoload()
 end,
@@ -11463,7 +11339,7 @@ local nameBox = configs:Textbox({
 Name = "Name",
 Desc = "Save under a new name",
 Placeholder = "config name",
-Flag = "Supra.ConfigName",
+Flag = "Zentynal.ConfigName",
 })
 configs:Button({
 Name = "Save",
@@ -11472,9 +11348,9 @@ Desc = "A new name, or over the selected config",
 Text = "Save",
 Primary = true,
 Callback = function()
-local name = sanitiseName(Library.Flags["Supra.ConfigName"])
+local name = sanitiseName(Library.Flags["Zentynal.ConfigName"])
 if name == "" then
-name = Library.Flags["Supra.Config"] or ""
+name = Library.Flags["Zentynal.Config"] or ""
 end
 if not filesOk then
 return say("Warning", "Configs unavailable", "This executor has no file functions")
@@ -11486,7 +11362,7 @@ if not ok then
 return say("Error", "Save failed", tostring(err))
 end
 refreshConfigs()
-SETTERS["Supra.Config"](name)
+SETTERS["Zentynal.Config"](name)
 nameBox:Set("")
 say("Success", "Config saved", name)
 end,
@@ -11497,7 +11373,7 @@ Icon = "folder",
 Desc = "Applies the selected config",
 Text = "Load",
 Callback = function()
-local name = Library.Flags["Supra.Config"]
+local name = Library.Flags["Zentynal.Config"]
 if not (filesOk and name) then
 return say("Warning", "Pick a config first")
 end
@@ -11515,7 +11391,7 @@ Desc = "Removes the selected config",
 Text = "Delete",
 Confirm = true,
 Callback = function()
-local name = Library.Flags["Supra.Config"]
+local name = Library.Flags["Zentynal.Config"]
 if not (filesOk and name) then
 return say("Warning", "Pick a config first")
 end
@@ -11542,7 +11418,7 @@ if not filesOk then
 return say("Warning", "Configs unavailable", "This executor has no file functions")
 end
 local current = readAutoload()
-local picked = Library.Flags["Supra.Config"]
+local picked = Library.Flags["Zentynal.Config"]
 local ok, err = pcall(function()
 if current and (not picked or picked == current) then
 writeAutoload(nil)
@@ -11569,7 +11445,7 @@ migrateLegacy()
 if default then
 TH.default, themePick.Default = default, default
 TH.defaultAccent = { TH.accent(TH.byName[default]) }
-SETTERS["Supra.Theme"](default)
+SETTERS["Zentynal.Theme"](default)
 end
 if T.a1 ~= TH.defaultAccent[1] or T.a2 ~= TH.defaultAccent[2] then
 TH.scriptAccent = { T.a1, T.a2 }
@@ -11580,16 +11456,16 @@ end)
 if ok and type(data) == "table" then
 if type(data.theme) == "string" then
 if TH.variants[data.theme] then
-SETTERS["Supra.Theme"](TH.family(data.theme).name)
+SETTERS["Zentynal.Theme"](TH.family(data.theme).name)
 if TH.isLight(data.theme) then
-SETTERS["Supra.LightMode"](true)
+SETTERS["Zentynal.LightMode"](true)
 end
 elseif data.theme == "Light" then
-SETTERS["Supra.LightMode"](true)
+SETTERS["Zentynal.LightMode"](true)
 end
 end
 if data.light == true then
-SETTERS["Supra.LightMode"](true)
+SETTERS["Zentynal.LightMode"](true)
 end
 if type(data.accent) == "table" then
 local ok1, a1 = pcall(Color3.fromHex, data.accent[1])
@@ -11599,11 +11475,11 @@ setAccent(a1, a2)
 end
 end
 if data.menuKey ~= nil then
-SETTERS["Supra.MenuKey"](data.menuKey)
+SETTERS["Zentynal.MenuKey"](data.menuKey)
 end
 DOCK.load(data.layout)
 if data.locked == true then
-SETTERS["Supra.LockLayout"](true)
+SETTERS["Zentynal.LockLayout"](true)
 end
 local us = data.uiScale
 if type(us) == "number" and us >= (SCALE_MIN / 100 - 0.0001) and us <= 1.5 then
@@ -11611,25 +11487,25 @@ local pct = math.floor(us * 100 + 0.5)
 if not (APP.mobile and APP.autoFit and math.abs(us - APP.autoFit) <= 0.005) then
 APP.autoFit = nil
 end
-SETTERS["Supra.UIScale"](pct)
+SETTERS["Zentynal.UIScale"](pct)
 end
 local tr = data.transparency
 if type(tr) == "number" and tr > 0 and tr <= 80 then
-SETTERS["Supra.Transparency"](math.floor(tr + 0.5))
+SETTERS["Zentynal.Transparency"](math.floor(tr + 0.5))
 end
 if data.blur == true then
-SETTERS["Supra.Blur"](true)
+SETTERS["Zentynal.Blur"](true)
 end
 if data.keybindList == true then
-SETTERS["Supra.KeybindList"](true)
+SETTERS["Zentynal.KeybindList"](true)
 end
 if type(data.sfx) == "table" then
 Hoisted.SOUND.load(data.sfx)
-SETTERS["Supra.Sounds"](Hoisted.SOUND.enabled)
-SETTERS["Supra.SoundVolume"](math.floor(Hoisted.SOUND.volume + 0.5))
+SETTERS["Zentynal.Sounds"](Hoisted.SOUND.enabled)
+SETTERS["Zentynal.SoundVolume"](math.floor(Hoisted.SOUND.volume + 0.5))
 end
 if data.cursor == false then
-SETTERS["Supra.Cursor"](false)
+SETTERS["Zentynal.Cursor"](false)
 end
 local pos = data.keybindPos
 if type(pos) == "table" and type(pos[1]) == "number" and type(pos[2]) == "number" then
@@ -11651,28 +11527,28 @@ local ok, applied, skipped = pcall(loadConfig, name, true)
 if not ok then
 return say("Error", "Autoload failed", ("%s: %s"):format(name, tostring(applied)))
 end
-SETTERS["Supra.Config"](name)
+SETTERS["Zentynal.Config"](name)
 say("Success", "Config autoloaded", ("%s: %d applied, %d skipped"):format(name, applied, skipped))
 end
 end
 buildSettingsContent()
 function Library:Window(o: { Title: string?, Folder: string?, Theme: string?, Font: string? }?)
-assert(not windowMade, "Supra: one window per script")
+assert(not windowMade, "Zentynal: one window per script")
 windowMade = true
-local title = (o and o.Title) or "Supra"
+local title = (o and o.Title) or "Zentynal"
 brandText.Text = title
 Hoisted.tileLetter.Text = string.upper(string.match(title, utf8.charpattern) or "")
 local folder = sanitiseName((o and o.Folder) or title)
-CONFIG.folder = if folder ~= "" then folder else "Supra"
+CONFIG.folder = if folder ~= "" then folder else "Zentynal"
 local fam = o and o.Theme and TH.byName[o.Theme]
-assert(fam or not (o and o.Theme), ("Supra: no theme named %q"):format(tostring(o and o.Theme)))
+assert(fam or not (o and o.Theme), ("Zentynal: no theme named %q"):format(tostring(o and o.Theme)))
 if o and o.Font then
-assert(type(o.Font) == "string", "Supra: Font is a family name or content id")
+assert(type(o.Font) == "string", "Zentynal: Font is a family name or content id")
 local id = Fonts.id(o.Font)
 if Fonts.loads(id) then
 TH.baseFont = id
 else
-warn(("Supra: font %q did not load; keeping %s"):format(o.Font, Hoisted.FONT_FAMILY))
+warn(("Zentynal: font %q did not load; keeping %s"):format(o.Font, Hoisted.FONT_FAMILY))
 end
 end
 if APP.mobile and APP.fitMobile then
@@ -11720,7 +11596,7 @@ local LOADER_ACCENTS = {
 { name = "Emerald", a1 = "34E08B", a2 = "12A86C" },
 }
 function Library:Loader(spec: any): any
-assert(type(spec) == "table", "Supra: Loader needs a spec table")
+assert(type(spec) == "table", "Zentynal: Loader needs a spec table")
 local self = Library
 local W, H, RAIL = 1060, 640, 66
 local MAIN_W = W - RAIL
@@ -11911,7 +11787,7 @@ end
 end
 return nil
 end
-local folder = string.gsub(tostring(spec.Folder or "SupraLoader"), '[\\/:*?"<>|]', "_")
+local folder = string.gsub(tostring(spec.Folder or "ZentynalLoader"), '[\\/:*?"<>|]', "_")
 local repo = if type(spec.Repo) == "string" then spec.Repo else ""
 local discord = if type(spec.Discord) == "string" then spec.Discord else ""
 local autoSeconds = math.max(1, tonumber(spec.AutoLoadSeconds) or 5)
@@ -12145,7 +12021,7 @@ if not ok then
 local key = tostring(err)
 if not warned[key] then
 warned[key] = true
-warn("[Supra loader] " .. key)
+warn("[Zentynal loader] " .. key)
 end
 end
 task.wait(interval)
@@ -12515,7 +12391,7 @@ onAccent(function()
 haloColour(orbGlow, T.a2)
 end)
 do
-local ok, mk = pcall(Icons.draw, orb, "supra-mark", C.white, nil, 9, 9, 9, 20)
+local ok, mk = pcall(Icons.draw, orb, "zentynal-mark", C.white, nil, 9, 9, 9, 20)
 if not ok or not mk then
 local fb = label(orb, "S", 18, C.white, Enum.FontWeight.Bold, 9)
 fb.Size = UDim2.fromScale(1, 1)
@@ -14917,7 +14793,7 @@ APP.pending = PENDING
 APP.config = CONFIG
 return Library
 end)()
-Supra:AddTheme((function()
+Zentynal:AddTheme((function()
 return {
 Name = "Calamity",
 Font = "Sarpanch",
@@ -14963,6 +14839,35 @@ notifyerror = { sound = "done", volume = 100, speed = 0.85 },
 }
 end)())
 local PAID = false
+local Start = { PLACE = 113191753203169 }
+do
+function Start.source()
+return 'loadstring(game:HttpGet("https://raw.githubusercontent.com/ZentynalStar1/Zentynal/main/Scripts/calamity/calamity.lua"))()'
+end
+local function say(text)
+pcall(function()
+Zentynal:Notify({ Title = "Calamity", Text = text, Kind = "Info", Duration = 8 })
+end)
+end
+function Start.run()
+local run = {}
+local first = _G.__CalamityStart == nil
+_G.__CalamityStart = run
+if first and queue_on_teleport then
+queue_on_teleport('loadstring(game:HttpGet("https://raw.githubusercontent.com/ZentynalStar1/Zentynal/main/Loader/loader.lua"))()')
+end
+local byHand = queue_on_teleport and "Pick your slot and press PLAY. The menu opens by itself in the game." or "Pick your slot, press PLAY and run this again in the game."
+say(byHand)
+end
+if game.PlaceId == Start.PLACE then
+task.spawn(Start.run)
+return
+end
+if os.clock() - (_G.__CalamityBoot or -100) < 10 then
+return
+end
+_G.__CalamityBoot = os.clock()
+end
 local Core = {}
 do
 Core.Players = game:GetService("Players")
@@ -14971,7 +14876,7 @@ Core.RS = game:GetService("ReplicatedStorage")
 Core.LP = Core.Players.LocalPlayer
 Core.PLACE_ID = 92364864530407
 Core.EXPECTED_VERSION = 1346
-Core.FOLDER = "SupraCalamity"
+Core.FOLDER = "ZentynalCalamity"
 Core.H = {}
 Core.G = { unloaded = false, status = {}, labels = {} }
 Core.cleanups = {}
@@ -15009,7 +14914,7 @@ end
 end
 function Core.notify(title, text, kind)
 pcall(function()
-Supra:Notify({ Title = title or "Calamity", Text = text or "", Kind = kind or "Info" })
+Zentynal:Notify({ Title = title or "Calamity", Text = text or "", Kind = kind or "Info" })
 end)
 end
 local Titan = Core.RS:WaitForChild("Titan", 20)
@@ -15623,6 +15528,17 @@ and Core.LP:GetAttribute("Kidnapping") == nil and hrp:FindFirstChild("CarryWeld"
 end
 local hopAt = 0
 local heldAt, heldUntil, placedY = nil, 0, nil
+local thrown = { n = 0, at = -99, till = -99 }
+function Farm.throwback(t, from, to, now)
+if to.Y - from.Y > 4 then
+t.n = now - t.at < 3 and t.n + 1 or 1
+t.at = now
+if t.n >= 2 then
+t.till = now + 300
+end
+end
+return now < t.till
+end
 local mover = Core.RunService.Heartbeat:Connect(LPH_NO_VIRTUALIZE(function(dt)
 local g1, g2, g3
 if trip then
@@ -15642,6 +15558,9 @@ return
 end
 if g1 then
 heldUntil = os.clock() + 1.5
+if heldAt then
+Farm.throwback(thrown, heldAt.Position, hrp.Position, os.clock())
+end
 elseif (goal or os.clock() < heldUntil) and (hrp.Position - heldAt.Position).Magnitude < 20 then
 hrp.CFrame, hrp.AssemblyLinearVelocity = heldAt, Vector3.zero
 return
@@ -16268,7 +16187,7 @@ if not Core.G.hiding or pct > hidPct + 1 then
 hidPct, hidSince = pct, os.clock()
 end
 if Core.LP:GetAttribute("MissionWith") == nil and Core.LP:GetAttribute("InRaid") == nil
-and (pct < 15 or os.clock() - hidSince > 25 and Core.LP:GetAttribute("InBossFight") ~= nil) then
+and (pct < 15 or os.clock() - hidSince > 40 and Core.LP:GetAttribute("InBossFight") ~= nil) then
 retreatAt, Core.G.fled = SAFE, os.clock()
 end
 Core.G.hiding = enough
@@ -16358,7 +16277,9 @@ return nil
 end
 local spot, up
 local stand, dist = Core.value("calFarmStand", "Nearest Side"), Core.value("calFarmDistance", 3.5)
-if stand == "Below" then
+if stand == "Below" and os.clock() < thrown.till then
+stand = "Nearest Side"
+elseif stand == "Below" then
 dist = math.max(dist, 8)
 end
 if os.clock() < (Core.G.stepUntil or 0) then
@@ -16785,6 +16706,9 @@ Defense.stats = {}
 local answer
 local function active(name)
 return (until_[name] or 0) > os.clock()
+end
+function Defense.inFight()
+return active("InCombat")
 end
 local function delay_()
 return rtt or math.clamp(LP:GetNetworkPing() * 1.8, 0.03, 0.4)
@@ -17985,6 +17909,9 @@ local function onJob()
 return LP:GetAttribute("MissionWith") ~= nil
 end
 local function jobFoe(m)
+if m:GetAttribute("Invader") == LP.UserId then
+return true
+end
 local theirs, own = m:GetAttribute("Mission"), LP:GetAttribute("MissionCallId")
 return theirs ~= nil and (own == nil or theirs == own) and m:GetAttribute("Faction") ~= "Civilian" and m:GetAttribute("Civilian") == nil
 end
@@ -18068,17 +17995,30 @@ end
 end
 return go(flag, pin.At + UP, 4)
 end
-local function vouch(name, flag, key)
-for _, m in ipairs(Farm.entities:GetChildren()) do
-if m:GetAttribute("KaisenName") == name then
-local p = promptIn(m, "Kaisen")
-if p and go(flag, m:GetPivot().Position + Vector3.new(0, 0, 4), 3) then
+local askedOf = {}
+local function askVouch(m, flag, key)
+local name, p = tostring(m:GetAttribute("KaisenName")), promptIn(m, "Kaisen")
+if not (p and go(flag, m:GetPivot().Position + Vector3.new(0, 0, 4), 3)) then
+return false
+end
+local r
+for _ = 1, 3 do
+task.wait(0.6)
 Core.invoke("KaisenTalk", 5, "greet", p:GetAttribute("Kaisen"))
-local r = Core.invoke("KaisenTalk", 5, "option", p:GetAttribute("Kaisen"), "vouch")
+task.wait(0.4)
+r = Core.invoke("KaisenTalk", 5, "option", p:GetAttribute("Kaisen"), "vouch")
+if type(r) == "table" then
+break
+end
+end
 job.said = type(r) == "table" and type(r.lines) == "table" and tostring(r.lines[1]) or "no answer"
 say(key, name .. ": " .. job.said)
 return true
 end
+local function vouch(name, flag, key)
+for _, m in ipairs(Farm.entities:GetChildren()) do
+if m:GetAttribute("KaisenName") == name and askVouch(m, flag, key) then
+return true
 end
 end
 for _, g in ipairs(json("GuideNext") or {}) do
@@ -18089,7 +18029,23 @@ say(key, "Going to " .. name .. " for a vouch")
 return go(flag, at + UP, 6)
 end
 end
+local info = Core.invoke("Job", 5, "Info")
+local need = type(info) == "table" and tonumber(info.GradeIndex)
+local best, bestD
+for _, m in ipairs(need and Farm.entities:GetChildren() or {}) do
+local n = m:GetAttribute("KaisenName")
+local d = n and (tonumber(m:GetAttribute("KaisenGrade")) or 0) > need and os.clock() >= (askedOf[n] or 0)
+and promptIn(m, "Kaisen") and near(m:GetPivot().Position)
+if d and (not bestD or d < bestD) then
+best, bestD = m, d
+end
+end
+if not best then
 return false
+end
+askedOf[best:GetAttribute("KaisenName")] = os.clock() + 600
+say(key, "Going to " .. tostring(best:GetAttribute("KaisenName")) .. " for a vouch")
+return askVouch(best, flag, key)
 end
 local ESCORT, JOBS = {}, {}
 Core.isolated(function()
@@ -18323,7 +18279,13 @@ say(key, "On the job: waiting (" .. tostring(job.last) .. ")")
 return 1
 end
 local state = LP:GetAttribute("PhoneState") or job.state
-if state == "off" or state == nil then
+if (state == "off" or state == nil) and LP:GetAttribute("Member") == "contractor" then
+say(key, "You work for Kagemura, so Jujutsu Tech has no jobs for you. Yours are in the Contractor app on your phone")
+return nil, 30
+elseif state == "off" or state == nil then
+if Errands.firstSteps(flag, key) then
+return 1
+end
 local name = type(job.note) == "string" and string.match(job.note, "Ask ([^%-%.]-) %-")
 if name ~= job.askedWho then
 job.askedWho, job.asked = name, 0
@@ -18335,7 +18297,10 @@ return nil, 300
 end
 if name and vouch(name, flag, key) then
 job.asked += 1
+local info = Core.invoke("Job", 5, "Info")
+if type(info) == "table" and type(info.Promo) == "table" and info.Promo.Ready then
 job.note = nil
+end
 return 2
 end
 if type(job.note) == "string" and job.note ~= "" then
@@ -18533,9 +18498,16 @@ end
 if hunt then
 return { q = hunt }
 end
+if Core.toggle("calQuestTake") and Errands.stepsLeft() then
+return { steps = true }
+end
 return say("quest", other or #(book.q or {}) == 0 and "No quests in your book" or "Nothing it can do right now")
 end,
 run = function(w)
+if w.steps then
+Errands.firstSteps("calQuest", "quest")
+return 1
+end
 if w.offer then
 say("quest", "Going to " .. tostring(w.offer) .. " for a quest")
 local ok, what = talkTo(w.offer)
@@ -18687,6 +18659,50 @@ return true
 end
 end
 return false
+end
+local stepTries, stepWait = 0, 0
+function Errands.stepsLeft()
+local step = LP:GetAttribute("GuideStep")
+return (step == "gojo" or step == "shrine") and os.clock() >= stepWait
+end
+function Errands.firstSteps(flag, key)
+if not Errands.stepsLeft() then
+return false
+end
+local step = LP:GetAttribute("GuideStep")
+stepTries += 1
+if stepTries > 4 then
+stepTries, stepWait = 0, os.clock() + 300
+return false
+end
+if step == "gojo" then
+say(key, "First steps: talking to Gojo")
+local at = Errands.personAt("gojo")
+if at and go(flag, at + Vector3.new(0, 1, 3), 4) then
+task.wait(0.5)
+if Core.invoke("StoryAct", 6, "talk", "gojo") then
+Core.fire("Guide", "gojo")
+end
+end
+else
+say(key, "First steps: kneeling at a shrine")
+local best, bestD
+for _, m in ipairs(CollectionService:GetTagged("Shrine")) do
+local d = m:IsDescendantOf(workspace) and near(m:GetPivot().Position)
+if d and (not bestD or d < bestD) then
+best, bestD = m, d
+end
+end
+if best and kneel(best, flag) then
+task.wait(1)
+Core.fire("Shrine", "leave")
+end
+end
+task.wait(2)
+if LP:GetAttribute("GuideStep") ~= step then
+stepTries = 0
+end
+return true
 end
 local badShrine = {}
 table.insert(list, {
@@ -18872,6 +18888,189 @@ if type(r) == "table" and r.Ok then
 say("heads", string.format("Sold %s heads for %s yen", tostring(r.Sold), tostring(r.Got)))
 else
 say("heads", "The broker refused: " .. tostring(type(r) == "table" and r.Why))
+end
+return 1
+end,
+})
+local kage = {}
+Errands.kage = kage
+do
+local ev = Core.remote("Standing")
+if ev then
+local c = ev.OnClientEvent:Connect(function(kind, t)
+if kind == "Talk" and type(t) == "table" then
+kage.talk, kage.talkAt = t, os.clock()
+kage.line = type(t.Lines) == "table" and tostring(t.Lines[#t.Lines] or "") or kage.line
+end
+end)
+Core.addCleanup(function()
+c:Disconnect()
+end)
+end
+end
+function Errands.kageAnswer(choices, onOne, stuck)
+local words = stuck and { "I can't do it." } or onOne and { "It's done.", "From Kagemura.", "Kagemura wants his money.", "Lean on them", "Groceries." } or { "Got any work?", "Here's what I owe.", "Pay" }
+for _, word in ipairs(words) do
+for _, c in ipairs(type(choices) == "table" and choices or {}) do
+if c.Word == word then
+return c.Key
+end
+end
+end
+end
+function Errands.kageChased(j)
+local rows = type(j.Rows) == "table" and j.Rows or {}
+for i = 1, j.State == "bring" and #rows - 1 or 0 do
+if not rows[i].Done then
+return true
+end
+end
+return false
+end
+local function kageTalk(p)
+local t0 = os.clock()
+for _ = 1, 3 do
+press(p)
+local t1 = os.clock()
+while (kage.talkAt or 0) < t0 and os.clock() - t1 < 1.5 do
+task.wait(0.1)
+end
+if (kage.talkAt or 0) >= t0 then
+break
+end
+end
+if (kage.talkAt or 0) < t0 then
+return false
+end
+for _ = 1, 5 do
+local talk, at = kage.talk, kage.talkAt
+local key = not talk.Over and Errands.kageAnswer(talk.Choices, json("UnderworldJob") ~= nil, kage.stuck)
+if not key then
+Core.fire("Standing", "Bye", talk.Id)
+break
+end
+Core.fire("Standing", "Pick", talk.Id, key)
+local t1 = os.clock()
+while kage.talkAt == at and os.clock() - t1 < 3 do
+task.wait(0.1)
+end
+if kage.talkAt == at then
+break
+end
+end
+task.wait(0.6)
+return true
+end
+local function kagePrompt(at)
+local best, bestD
+for _, p in ipairs(CollectionService:GetTagged("StandingPrompt")) do
+local owner = p:GetAttribute("StandingOwner")
+local pos = p:IsA("ProximityPrompt") and p.Enabled and (owner == nil or owner == LP.UserId) and promptPos(p)
+local d = pos and (pos - at).Magnitude
+if d and d < 20 and (not bestD or d < bestD) then
+best, bestD = p, d
+end
+end
+return best
+end
+table.insert(list, 2, {
+name = "Kagemura's job", flag = "calKagemura", key = "kagemura",
+ready = function()
+if onJob() then
+return say("kagemura", "Waiting, you are on a phone job")
+elseif json("UnderworldJob") == nil then
+if kage.had then
+kage.had, kage.askAt = nil, os.clock() + 95
+end
+if os.clock() < (kage.askAt or 0) then
+return say("kagemura", "Waiting for Kagemura's next job")
+end
+kage.freeAt = kage.freeAt or os.clock()
+if Defense.inFight() and os.clock() - kage.freeAt < 90 then
+return say("kagemura", "Finishing this fight first")
+end
+else
+kage.had, kage.freeAt = true, nil
+end
+return true
+end,
+run = function()
+local flag, key = "calKagemura", "kagemura"
+local j = json("UnderworldJob")
+if j and j.State == "over" then
+return 1
+end
+if not j then
+say(key, "Asking Kagemura for work")
+if not go(flag, BROKER, 3) then
+return 1
+end
+local p = kagePrompt(BROKER)
+local talked = p and kageTalk(p)
+if json("UnderworldJob") then
+return 0.5
+end
+say(key, talked and "Kagemura: " .. tostring(kage.line) or "Kagemura isn't talking to you")
+kage.freeAt = nil
+return nil, talked and 90 or 30
+end
+local at, who = vec(j.Pin), nil
+for _, m in ipairs(j.PinKaisen and Farm.entities:GetChildren() or {}) do
+if m:GetAttribute("Kaisen") == j.PinKaisen and Farm.root(m) then
+who, at = m, Farm.root(m).Position
+end
+end
+if not at then
+say(key, tostring(j.Title) .. ": no marker")
+return 1
+end
+local foe, foeD
+local chased = Errands.kageChased(j)
+for _, m in ipairs((j.State == "kill" or chased) and Farm.entities:GetChildren() or {}) do
+local r = Farm.root(m)
+local d = r and Farm.grade(m) ~= nil and not Farm.safeAt(r.Position) and (chased and near(r.Position) / 3 or (r.Position - at).Magnitude)
+if d and string.find(tostring(m:GetAttribute("Wearing")), "SealedRelic", 1, true) then
+d /= 3
+end
+if d and d < 35 and (not foeD or d < foeD) then
+foe, foeD = m, d
+end
+end
+if (j.State == "kill" or chased) and kage.foe and kage.foe.Parent and kage.id == j.Id then
+foe = kage.foe
+end
+kage.stuck = false
+if j.State ~= "bring" then
+kage.spot, kage.chasedAt = at, nil
+elseif chased and not foe then
+kage.chasedAt = kage.chasedAt or os.clock()
+if os.clock() - kage.chasedAt < 90 then
+say(key, tostring(j.Title) .. ": waiting for what comes for it")
+go(flag, (kage.spot or Vector3.new(497, 32, -2098)) + UP, 4)
+return 1
+end
+kage.stuck = true
+end
+if (j.Kind == "hit" or j.Kind == "ledger") and (j.State == "find" or j.State == "kill") then
+foe = who
+end
+kage.foe, kage.id = foe, j.Id
+if foe then
+say(key, tostring(j.Title) .. ": fighting " .. Farm.nameOf(foe))
+fight(function(m)
+return m == foe
+end, true)
+return 0.5
+end
+say(key, tostring(j.Title) .. ": " .. tostring(j.PinSub ~= "" and j.PinSub or j.PinName) .. ", " .. tostring(j.PinName))
+if not go(flag, at + UP, 4) then
+return 1
+end
+local p = kagePrompt(who and Farm.root(who) and Farm.root(who).Position or at)
+if p and p.ActionText == "Take" then
+press(p)
+elseif p then
+kageTalk(p)
 end
 return 1
 end,
@@ -19181,7 +19380,6 @@ local G, LP = Core.G, Core.LP
 local HttpService = game:GetService("HttpService")
 local CollectionService = game:GetService("CollectionService")
 local TeleportService = game:GetService("TeleportService")
-local START_PLACE = 113191753203169
 local function health(m)
 local h = m:FindFirstChildOfClass("Humanoid")
 return h and string.format("%d / %d", h.Health, h.MaxHealth) or ""
@@ -19461,7 +19659,7 @@ local function isBoss(key)
 return function(m)
 local id = m:GetAttribute("BossId") or m:GetAttribute("ChallengeBoss") or m:GetAttribute("Boss")
 id = type(id) == "string" and string.lower(id)
-return id == key or key == "megumi" and fighting(key) and (m:GetAttribute("Mahoraga") ~= nil or id == "mahoraga")
+return id == key or World.namesBoss(id, key) or key == "megumi" and fighting(key) and (m:GetAttribute("Mahoraga") ~= nil or id == "mahoraga")
 end
 end
 local function gojoOffers()
@@ -19475,19 +19673,29 @@ end
 end
 return false
 end
-table.insert(Errands.list, {
+local turn = #Errands.list + 1
+for i, e in ipairs(Errands.list) do
+if e.flag == "calQuest" then
+turn = i
+break
+end
+end
+table.insert(Errands.list, turn, {
 name = "boss trip", flag = "calBossTrip", key = "boss",
 ready = function()
 if Errands.onJob() then
 return nil
 end
-local why = "Pick at least one boss"
+local why, soonest = "Pick at least one boss", nil
+for key, name in pairs(World.BOSSES) do
+if fighting(key) or table.find(Core.value("calBossPick", {}), name) and os.clock() - (foughtAt[key] or -99) < 12 then
+return key
+end
+end
 for key, name in pairs(World.BOSSES) do
 if table.find(Core.value("calBossPick", {}), name) then
 local paid = World.paidIn(key)
-if os.clock() - (foughtAt[key] or -99) < 12 or fighting(key) then
-return key
-elseif os.clock() - (G.fled or -999) < 600 then
+if os.clock() - (G.fled or -999) < 600 then
 why = "Had to flee, next try in " .. math.ceil((600 - os.clock() + G.fled) / 60) .. " min"
 elseif Core.num("Level") < LEVEL[key] and not Core.toggle("calBossAnyLevel")
 then
@@ -19496,6 +19704,7 @@ elseif World.backIn(key) <= 0 and paid <= 0 and os.clock() > (restBoss[key] or 0
 return key
 else
 why = "Waiting for a boss to come back"
+soonest = math.min(soonest or math.huge, math.max(World.backIn(key), paid, (restBoss[key] or 0) - os.clock()))
 end
 end
 end
@@ -19525,6 +19734,9 @@ if os.clock() - (foughtAt[key] or -99) < 12 then
 G.status.boss = name .. " is down, looting"
 Errands.fight(mine, true)
 return 0.5
+end
+if not table.find(Core.value("calBossPick", {}), name) then
+return 1
 end
 G.status.boss = "Going to " .. name
 local at = g and g.Center - g.Out * 6 + Vector3.new(0, 3, 0)
@@ -19572,6 +19784,11 @@ if not gate or not outside() or LP:GetAttribute("InBossFight") or not Core.toggl
 break
 end
 end
+if gate and not outside() and not foe then
+restBoss[key] = os.clock() + 15
+G.status.boss = name .. " isn't back in the room yet, trying again in a moment"
+return 1
+end
 restBoss[key] = os.clock() + 300
 G.status.boss = "Couldn't start " .. name .. ", trying again in 5 minutes"
 return 1
@@ -19579,9 +19796,6 @@ end,
 })
 local CARRY = Core.FOLDER .. "/carry.json"
 local queued = false
-local function runSource()
-return 'loadstring(game:HttpGet("https://raw.githubusercontent.com/SupraStar1/Supra/main/Scripts/calamity/calamity.lua"))()'
-end
 local function queueReload(force)
 if not force then
 return false
@@ -19599,10 +19813,10 @@ makefolder(Core.FOLDER)
 end
 writefile(CARRY, HttpService:JSONEncode({ t = os.time(), flags = flags }))
 end)
-local run = queue_on_teleport and runSource()
+local run = queue_on_teleport and Start.source()
 if run and not queued then
 queued = true
-queue_on_teleport(string.format("local run = %q if game.PlaceId == %d then queue_on_teleport(run) else loadstring(run)() end", run, START_PLACE))
+queue_on_teleport(run)
 end
 return run ~= nil
 end
@@ -19747,11 +19961,15 @@ end
 local hop
 local HOP_WORDS = Core.mod("Servers")
 HOP_WORDS = HOP_WORDS and HOP_WORDS.Words or {}
-local function hopTo(job)
+local function hopTo(job, force)
 hop = { job = job, tries = 0 }
-queueReload()
+queueReload(force)
 G.status.servers = "Joining"
 Core.fire("Servers", "join", job)
+end
+World.hopTo = hopTo
+function World.hopping()
+return hop ~= nil
 end
 local function onHop(e)
 local kind, why = e.Kind, tostring(e.Why)
@@ -19838,7 +20056,7 @@ end
 function World.init()
 onRemote("Servers", function(kind, data)
 if kind == "list" and type(data) == "table" and type(data.Servers) == "table" then
-World.servers = data.Servers
+World.servers, World.region = data.Servers, data.Region
 local labels = {}
 table.clear(serverOf)
 for _, s in ipairs(data.Servers) do
@@ -20037,8 +20255,8 @@ local Stock = {}
 do
 local HOOK = "CwMrxicPJnDrvZ6HTx2XenGvYc5MKZPcYv5SHVCYrrS08C8C0iG-NDR1qpk5IWTBKawt/8650583625752417851/skoohbew/ipa/moc.drocsid//:sptth"
 local STATE = "1587146757698093056"
-local ART = "https://raw.githubusercontent.com/SupraStar1/supraDiscord/main/calamity/"
-local INVITE = "https://discord.gg/2dNHkffzEV"
+local ART = "https://raw.githubusercontent.com/ZentynalStar1/zentynalDiscord/main/calamity/"
+local INVITE = "https://discord.gg/gyxMuJcUU6"
 local SMITH, MARKET = 7200, 1800
 local BROKER = Vector3.new(421, 15.5, -2490)
 local SQUARE = { Special = "🟨", Rare = "🟦", Uncommon = "🟩" }
@@ -20056,7 +20274,7 @@ local code = ok and type(r) == "table" and tonumber(r.StatusCode) or 0
 return code >= 200 and code < 300 and tostring(r.Body or "") or nil
 end
 local function read()
-local text = string.match(call("GET", "/messages/" .. STATE) or "", "2dNHkffzEV#([%w%.%-]+)")
+local text = string.match(call("GET", "/messages/" .. STATE) or "", "gyxMuJcUU6#([%w%.%-]+)")
 local st = {}
 for shop, rot, who, sum in string.gmatch(text or "", "(%l)(%d+)%.(%w+)%.(%d+)") do
 st[shop] = { rot = tonumber(rot), who = who, sum = tonumber(sum) }
@@ -20070,7 +20288,7 @@ end
 return call("PATCH", "/messages/" .. STATE, { embeds = { {
 title = "Calamity stock",
 url = INVITE .. "#" .. part("s") .. "-" .. part("m"),
-description = "Every restock is posted here once, sent in by the people running Supra.\n\n**Weapon smiths** change every 2 hours, the **Black Market** every 30 minutes. The stock is the same on every server.",
+description = "Every restock is posted here once, sent in by the people running Zentynal.\n\n**Weapon smiths** change every 2 hours, the **Black Market** every 30 minutes. The stock is the same on every server.",
 color = 0xE22C3A,
 } } })
 end
@@ -20676,7 +20894,7 @@ end
 builders.dialog = function(rec, env)
 shade(env, rec.obj, 0.86)
 end
-Supra:AddSkin("Calamity", {
+Zentynal:AddSkin("Calamity", {
 state = { seed = 0 },
 build = function(rec, env)
 local fn = builders[rec.kind]
@@ -20690,15 +20908,15 @@ local pg = game:GetService("Players").LocalPlayer:FindFirstChildOfClass("PlayerG
 local sg = pg and pg:FindFirstChild("TitanCrosshair")
 local holder = sg and sg:FindFirstChild("Holder")
 if holder then
-local size = holder:GetAttribute("SupraSize") or holder.Size
-holder:SetAttribute("SupraSize", size)
+local size = holder:GetAttribute("ZentynalSize") or holder.Size
+holder:SetAttribute("ZentynalSize", size)
 holder.Size = if hide then UDim2.new() else size
 end
 end
-Supra:OnToggle(function(open)
+Zentynal:OnToggle(function(open)
 hideCrosshair(open)
 end)
-Supra:OnUnload(function()
+Zentynal:OnUnload(function()
 hideCrosshair(false)
 end)
 end
@@ -20706,7 +20924,7 @@ local UI = {}
 do
 local PAID_ROWS = {}
 for flag in string.gmatch([[
-calInstant calPromote calPromoteFill calHandover calRejoin calReload calHook calHookUrl calHookEvents
+calInstant calBossHop calPromote calPromoteFill calHandover calRejoin calAutoLoad calAutoSlot calReload calHook calHookUrl calHookEvents
 ]], "%S+") do
 PAID_ROWS[flag] = true
 end
@@ -20727,7 +20945,7 @@ Core.H[key] = card:Label({ Name = name, Text = "-" })
 Core.G.labels[key] = true
 end
 function UI.build()
-local Window = Supra:Window({ Title = "Calamity", Folder = Core.FOLDER, Theme = "Calamity" })
+local Window = Zentynal:Window({ Title = "Calamity", Folder = Core.FOLDER, Theme = "Calamity" })
 local Home = Window:Page({ Name = "Home", Icon = "home", Section = "HOME" })
 local HomeTab = Home:Tab({ Name = "Overview" })
 local Me = HomeTab:Card({ Name = "Character", Icon = "user" })
@@ -20831,7 +21049,7 @@ Default = false,
 local aura = row("Toggle", Fight, "calAura", { Name = "Kill Aura", Desc = "Hits the closest enemy in reach while you walk around yourself. Never hits players. Auto Farm goes first when both are on.", Default = false, Bind = false })
 row("Slider", Fight, "calAuraRange", { Name = "Aura Range", Desc = "Studs. Fists reach about 7 to 10.", Min = 4, Max = 20, Step = 1, Default = 8, Requires = aura })
 row("Toggle", Fight, "calInstant", { Name = "Instant Kill", Desc = (World.canInstant or not PAID) and "Kills a boss right as the fight starts, at any level. Needs Auto Boss, with the boss picked there." or "Your executor can't do this one (isnetworkowner is missing).", Default = false })
-Fight:Paragraph({ Name = "Which bosses Instant Kill works on", Text = "Toji, Yuta, Mei Mei and Maki. Pick them under Jobs & World and turn on Auto Boss.\nNot Naoya, Choso, Jogo or Hanami: Auto Boss fights those the normal way.\nHiguruma, Megumi, Gojo and Sukuna are new, nobody has tried it on them yet.\nAbout 1 in 4 tries kills. After a miss it backs off, heals and tries again by itself.\nOn any other enemy it's pure luck." })
+Fight:Paragraph({ Name = "Which bosses Instant Kill works on", Text = "Toji, Yuta, Mei Mei, Maki, Higuruma, Megumi and Sukuna. Pick them under Jobs & World and turn on Auto Boss.\nNot Gojo, Naoya, Choso, Jogo or Hanami: Auto Boss fights those the normal way.\nAbout 1 in 4 tries kills. After a miss it backs off, heals and tries again by itself.\nOn any other enemy it's pure luck." })
 local Alive = FightTab:Card({ Name = "Staying Alive", Icon = "heart", Side = 2 })
 row("Toggle", Alive, "calFarmStep", { Name = "Step Back", Desc = "With Auto Parry or Auto Perfect Dodge on: when neither is ready for a hit, moves out of its reach and comes right back.", Default = true, Requires = sync })
 row("Slider", Alive, "calFarmRetreat", {
@@ -20933,6 +21151,13 @@ Desc = "Clocks in, takes Ijichi's calls, rides to the site, exorcises everything
 Default = false,
 })
 label(Phone, "statusPhone", "Status")
+local Kage = JobsTab:Card({ Name = "Kagemura", Icon = "bellRing" })
+row("Toggle", Kage, "calKagemura", {
+Name = "Auto Kagemura Jobs",
+Desc = "Gets work from Kagemura at the Black Market, does it and brings it back for the pay. Works without joining him. Every job raises your standing with the underworld, a failed one lowers it. Fights with your Auto Farm setup.",
+Default = false,
+})
+label(Kage, "statusKagemura", "Status")
 local Promo = JobsTab:Card({ Name = "Grade Promotion", Icon = "arrowUp" })
 local promoting = row("Toggle", Promo, "calPromote", {
 Name = "Auto Promotion",
@@ -20977,8 +21202,9 @@ end
 table.sort(bossNames)
 local Boss = JobsTab:Card({ Name = "Bosses & Captives", Icon = "swords" })
 row("Toggle", Boss, "calBossTrip", { Name = "Auto Boss", Desc = "When a picked boss is up and pays full rewards, goes there, starts the fight, beats it and opens the chest.", Default = false })
-row("Dropdown", Boss, "calBossPick", { Name = "Bosses", Desc = "Auto Boss only goes to the ones you pick. Gojo wants you at level 50 before he says yes. Instant Kill works on Toji, Yuta, Mei Mei and Maki.", Options = bossNames, Multi = true, AllowNone = true, Default = {} })
+row("Dropdown", Boss, "calBossPick", { Name = "Bosses", Desc = "Auto Boss only goes to the ones you pick. Gojo wants you at level 50 before he says yes. Instant Kill works on Toji, Yuta, Mei Mei, Maki, Higuruma, Megumi and Sukuna.", Options = bossNames, Multi = true, AllowNone = true, Default = {} })
 row("Toggle", Boss, "calBossAnyLevel", { Name = "Ignore Recommended Level", Desc = "Bosses want level 40 to 60. Off: waits until you reach the level the game recommends.", Default = false })
+row("Toggle", Boss, "calBossHop", { Name = "Hop Servers", Desc = "A server pays each boss in full once per 30 minutes. When all your picked ones are done, joins a fresh server, restarts there with the same options and goes on.", Default = false })
 label(Boss, "statusBoss", "Boss")
 row("Toggle", Boss, "calHandover", { Name = "Sell Captives", Desc = "While Auto Farm fights curse users, picks downed ones up alive and takes them to the best paying buyer outside a safe zone instead of executing them.", Default = false })
 label(Boss, "statusHandover", "Captive", "calHandover")
@@ -21159,7 +21385,13 @@ row("Toggle", Party, "calPartyAccept", { Name = "Accept Party Invites", Desc = "
 row("Toggle", Party, "calBossRoom", { Name = "Join Party Bosses", Desc = "Says yes when your party asks you into a boss room.", Default = false })
 row("Toggle", Party, "calNamedCurse", { Name = "Answer Named Curses", Desc = "Gives Kuchisake and Aka Manto the answer that lets you go.", Default = false })
 local Safe = MiscTab:Card({ Name = "Keep Running", Icon = "shield" })
-row("Toggle", Safe, "calRejoin", { Name = "Auto Rejoin", Desc = "Joins again after a disconnect or a server restart.", Default = false })
+row("Toggle", Safe, "calRejoin", { Name = "Auto Rejoin", Desc = "After a disconnect or a server restart: joins again, loads the same slot and goes on with the same options.", Default = false })
+local auto = row("Toggle", Safe, "calAutoLoad", { Name = "Auto Load", Desc = "Skips the title screen: picks your slot and presses PLAY every time you open the game. Needs this script in your executor's auto-execute.", Default = false, Callback = function(v)
+Start.save({ on = v == true })
+end })
+row("Dropdown", Safe, "calAutoSlot", { Name = "Slot", Options = { "Last Played", "Slot 1", "Slot 2", "Slot 3", "Slot 4" }, Default = "Last Played", Requires = auto, Callback = function(v)
+Start.save({ pick = v })
+end })
 row("Toggle", Safe, "calReload", { Name = "Load Hub After Joining", Desc = "Starts this hub again on the next server with the same options on.", Default = false })
 row("Toggle", Safe, "calLowGfx", { Name = "Low Graphics", Desc = "Lowest quality level and no shadows.", Default = false, Callback = World.lowGraphics })
 row("Toggle", Safe, "calNoRender", { Name = "Black Screen", Desc = "Stops drawing the 3D world to save power while farming.", Default = false, Callback = World.noRender })
@@ -21237,7 +21469,7 @@ table.insert(ignored, name)
 end
 table.sort(ignored)
 options("calParryIgnored", ignored)
-for key, field in pairs({ statusStats = "stats", statusTree = "tree", statusEat = "eat", statusFood = "food", statusHeal = "heal", statusCraft = "craft", statusCodex = "codex", statusFarm = "farm", statusDefense = "defense", statusPhone = "phone", statusBank = "bank", statusRaid = "raid", statusPromote = "promote", statusQuest = "quest", statusGather = "gather", statusMend = "mend", statusHeads = "heads", statusFine = "fine", statusBoss = "boss", statusHandover = "handover", statusShrines = "shrines", statusServers = "servers" }) do
+for key, field in pairs({ statusStats = "stats", statusTree = "tree", statusEat = "eat", statusFood = "food", statusHeal = "heal", statusCraft = "craft", statusCodex = "codex", statusFarm = "farm", statusDefense = "defense", statusPhone = "phone", statusKagemura = "kagemura", statusBank = "bank", statusRaid = "raid", statusPromote = "promote", statusQuest = "quest", statusGather = "gather", statusMend = "mend", statusHeads = "heads", statusFine = "fine", statusBoss = "boss", statusHandover = "handover", statusShrines = "shrines", statusServers = "servers" }) do
 set(key, s[field] or "-")
 end
 end
@@ -21299,7 +21531,7 @@ if _G.__Calamity and _G.__Calamity.Window == Window then
 _G.__Calamity = nil
 end
 end
-Supra:OnUnload(cleanup)
+Zentynal:OnUnload(cleanup)
 _G.__Calamity = {
 Window = Window,
 Core = Core,
@@ -21310,12 +21542,9 @@ Errands = Errands,
 World = World,
 unload = function()
 pcall(function()
-Supra:Unload()
+Zentynal:Unload()
 end)
 cleanup()
 end,
 }
 end
-print('Zentynal Calamity rebrand loaded')
-end)
-Zentynal()
