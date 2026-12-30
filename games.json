@@ -273,6 +273,16 @@
       "description": "Free script with premium features: auto farm and more. Instant Kill, Boss Hop, Promote, Handover, Rejoin, Auto Load/Slot and the Discord hook need a Zentynal premium key."
     },
     {
+      "name": "Stand Out",
+      "place_id": 128828638194450,
+      "script": "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/scripts/standout_loader.lua",
+      "premium": false,
+      "status": "online",
+      "version": "1.0.0",
+      "updated": "2026-12-29",
+      "description": "Free script with premium features. Premium unlocks XP Farm, Bounty Hunt, Raids, World Events, Webhook, Insta Kill, Network, Garden, Auto Roll, Stand Odds and Bounty Farm."
+    },
+    {
       "name": "More games soon",
       "tag": "Suggest a game",
       "place_id": null,
