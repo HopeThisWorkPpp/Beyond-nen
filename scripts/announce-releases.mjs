@@ -1,7 +1,11 @@
 // Zentynal Hub - announce newly added games in the Discord #updates channel.
 // Runs from .github/workflows/announce-releases.yml when games.json changes on main, or by hand.
 // Compares games.json before and after the push. For each new game it reads the game's script,
-// lists the features per tab, and posts one "[RELEASE] <Game> - RELEASED" embed with an Update Ping.
+// lists every feature per tab (free vs premium), and posts one release embed with an Update Ping.
+//
+// Optional per-game fields in games.json:
+//   "features": { "Tab name": ["Free feature", "\uD83D\uDC8E Premium feature"] }   - written by hand, wins over auto-detect
+//   "features_src": "<raw url>"                                                     - read features from this file instead of "script"
 //
 // Repo secrets needed (Settings > Secrets and variables > Actions):
 //   DISCORD_BOT_TOKEN - bot token of the Zentynal Hub bot (already used by post-updates.yml)
@@ -16,7 +20,6 @@ const UPDATE_PING_ROLE = '1579196889994367076';
 const COLOR = 0x7c5cff;
 const REPO = process.env.GITHUB_REPOSITORY || 'HopeThisWorkPpp/Beyond-nen';
 const env = process.env;
-const FENCE = '```';
 
 async function call(url, init, label) {
   const r = await fetch(url, init);
@@ -80,7 +83,7 @@ function parseSequential(full) {
 // Read the hub layout: tabs -> sections -> toggles/buttons. Works with both Zentynal UI styles:
 //   Window:CreateTopTab / CreateCategory / Library:CreateSection / Library:CreateToggle(sec, { Name = ... })
 //   Window:AddTab / Tab:Section / sec:Toggle({ Text = ... }) or toggle(sec, "Name", ...)
-export function parseFeatures(src) {
+function parseLegacy(src) {
   const seq = parseSequential(src);
   if (seq.length) return seq;
   const clean = (s) => String(s).replace(/\s+/g, ' ').trim();
@@ -131,39 +134,180 @@ export function parseFeatures(src) {
   return items.length ? [{ tab: 'Features', groups: [{ name: null, items }] }] : [];
 }
 
-// One embed field per tab (split when longer than Discord's 1024 characters per field)
-export function buildEmbed(game, tabs, icon) {
+// ---------- Zentynal hub styles (Calamity / Jujutsu / Stand Out) with free vs premium ----------
+const strList = (txt) => [...String(txt).matchAll(/["']([^"']+)["']/g)].map((m) => m[1]);
+const lc = (x) => String(x).toLowerCase();
+
+// Window:Page({Name=..}) > :Tab({Name=..}) > :Card({Name=..}) > row("Toggle", card, "flag", { Name = .. })
+function parseRowStyle(src) {
+  if (!/\brow\(\s*"(?:Toggle|Button)"/.test(src)) return [];
+  const clean = (s) => String(s).replace(/\s+/g, ' ').trim();
+  const paid = new Set();
+  const pm = /PAID_ROWS\s*=\s*\{\}[\s\S]{0,200}?\[\[([\s\S]*?)\]\]/.exec(src);
+  if (pm) pm[1].split(/\s+/).filter(Boolean).forEach((f) => paid.add(f));
+  const ev = [];
+  const add = (re, kind, f) => { let m; for (; (m = re.exec(src));) ev.push(Object.assign({ at: m.index, k: kind }, f(m))); };
+  add(/(?:local\s+)?(\w+)\s*=\s*\w+:Page\(\s*\{\s*Name\s*=\s*"([^"]+)"/g, 'page', (m) => ({ v: m[1], name: m[2] }));
+  add(/(?:local\s+)?(\w+)\s*=\s*(\w+):Card\(\s*\{\s*Name\s*=\s*"([^"]+)"/g, 'card', (m) => ({ v: m[1], parent: m[2], name: m[3] }));
+  add(/(?:local\s+)?(\w+)\s*=\s*(\w+):Tab\(\s*\{\s*Name\s*=\s*"([^"]+)"/g, 'tab', (m) => ({ v: m[1], parent: m[2], name: m[3] }));
+  add(/\brow\(\s*"(Toggle|Button)"\s*,\s*(\w+)\s*,\s*"([^"]+)"\s*,\s*\{[^}]{0,500}?\bName\s*=\s*"([^"]+)"/g, 'item', (m) => ({ v: m[2], flag: m[3], name: m[4] }));
+  add(/\b(\w+):Button\(\s*\{[^}]{0,300}?\bName\s*=\s*"([^"]+)"[^}]{0,200}?Locked\s*=\s*not\s+PAID/g, 'item', (m) => ({ v: m[1], flag: '', name: m[2], locked: true }));
+  ev.sort((a, b) => a.at - b.at);
+  const pageOf = {}; const tabParent = {}; const cardOf = {};
+  const out = {}; const order = [];
+  for (const e of ev) {
+    if (e.k === 'page') { pageOf[e.v] = clean(e.name); continue; }
+    if (e.k === 'tab') { tabParent[e.v] = { page: pageOf[e.parent] || pageOf[tabParent[e.parent] && tabParent[e.parent].page] || '', name: clean(e.name) }; continue; }
+    if (e.k === 'card') { const t = tabParent[e.parent]; cardOf[e.v] = { name: clean(e.name), page: (t && t.page) || pageOf[e.parent] || '' }; continue; }
+    const c = cardOf[e.v];
+    if (!c) continue;
+    const tab = c.page || 'Features';
+    const item = clean(e.name);
+    if (!item || /^(settings|misc)$/i.test(tab) && /^(unload|destroy)/i.test(item)) continue;
+    if (!out[tab]) { out[tab] = { order: [], groups: {} }; order.push(tab); }
+    const t = out[tab];
+    const g = c.name === tab ? '' : c.name;
+    if (!t.groups[g]) { t.groups[g] = []; t.order.push(g); }
+    if (!t.groups[g].some((x) => x.name === item)) t.groups[g].push({ name: item, premium: !!e.locked || paid.has(e.flag) });
+  }
+  return order.map((tab) => ({ tab, groups: out[tab].order.map((g) => ({ name: g || null, items: out[tab].groups[g] })) }));
+}
+
+// UI.page("Name") ... page:Section("x") / page:Toggle("Label", "Flag") / page:Button("Label")
+// Premium = pages and cards that the FREE edition locks (UI.lockPage / UI.lockCard) and the toggles it removes.
+function parsePageStyle(src) {
+  if (!/=\s*UI\.page\(\s*"/.test(src)) return [];
+  // skip the embedded UI library (its doc comments contain example pages and toggles)
+  const lib = src.lastIndexOf('--#endregion');
+  if (lib >= 0) src = src.slice(lib);
+  const clean = (s) => String(s).replace(/\s+/g, ' ').trim();
+  const lockedPages = new Set(); const lockedCards = []; const lockedFlags = new Set();
+  let m;
+  for (const r = /ipairs\(\s*\{([^}]*)\}\s*\)\s*do\s*pcall\(\s*UI\.lockPage/g; (m = r.exec(src));) strList(m[1]).forEach((x) => lockedPages.add(lc(x)));
+  for (const r = /ipairs\(\s*\{((?:\s*\{[^}]*\}\s*,?)+)\s*\}\s*\)\s*do\s*pcall\(\s*UI\.lockCard/g; (m = r.exec(src));) {
+    for (const p of m[1].matchAll(/\{\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\}/g)) lockedCards.push([lc(p[1]), lc(p[2])]);
+  }
+  for (const r = /ipairs\(\s*\{([^}]*)\}\s*\)\s*do\s*if\s+UI\.toggles\[k\]/g; (m = r.exec(src));) strList(m[1]).forEach((x) => lockedFlags.add(x));
+  const ev = [];
+  const add = (re, kind, f) => { for (; (m = re.exec(src));) ev.push(Object.assign({ at: m.index, k: kind }, f(m))); };
+  add(/(?:local\s+)?(\w+)\s*=\s*UI\.page\(\s*"([^"]+)"/g, 'page', (x) => ({ v: x[1], name: x[2] }));
+  add(/\b(\w+):Section\(\s*"([^"]+)"/g, 'sec', (x) => ({ v: x[1], name: x[2] }));
+  add(/\b(\w+):(Toggle|Button)\(\s*"([^"]+)"(?:\s*,\s*"([^"]+)")?/g, 'item', (x) => ({ v: x[1], name: x[3], flag: x[2] === 'Toggle' ? x[4] : '' }));
+  ev.sort((a, b) => a.at - b.at);
+  const pageOf = {}; const secOf = {}; const out = {}; const order = [];
+  for (const e of ev) {
+    if (e.k === 'page') { pageOf[e.v] = clean(e.name); delete secOf[e.v]; continue; }
+    const tab = pageOf[e.v];
+    if (!tab) continue;
+    if (e.k === 'sec') { secOf[e.v] = clean(e.name); continue; }
+    const item = clean(e.name);
+    if (!item || item.length > 45 || /^(settings|home)$/i.test(tab)) continue;
+    const sec = secOf[e.v] || '';
+    const premium = lockedPages.has(lc(tab)) || lockedFlags.has(e.flag) || lockedCards.some(([p, w]) => p === lc(tab) && lc(sec).includes(w));
+    if (!out[tab]) { out[tab] = { order: [], groups: {} }; order.push(tab); }
+    const t = out[tab];
+    if (!t.groups[sec]) { t.groups[sec] = []; t.order.push(sec); }
+    if (!t.groups[sec].some((x) => x.name === item)) t.groups[sec].push({ name: item, premium });
+  }
+  return order.map((tab) => ({ tab, groups: out[tab].order.map((g) => ({ name: g || null, items: out[tab].groups[g] })) }));
+}
+
+const asObjects = (tabs) => tabs.map((t) => ({ tab: t.tab, groups: t.groups.map((g) => ({ name: g.name, items: g.items.map((i) => (typeof i === 'string' ? { name: i, premium: false } : i)) })) }));
+
+// hand-written list from games.json: { "Tab": ["Free thing", "\uD83D\uDC8E Premium thing"] }
+function fromManual(features) {
+  return Object.entries(features || {}).map(([tab, items]) => ({
+    tab,
+    groups: [{ name: null, items: items.map((s) => (/^\s*(\uD83D\uDC8E|\*)/.test(s) ? { name: s.replace(/^\s*(\uD83D\uDC8E|\*)\s*/, ''), premium: true } : { name: s, premium: false })) }],
+  }));
+}
+
+export function parseFeatures(src, game) {
+  if (game && game.features) return fromManual(game.features);
+  for (const fn of [parseRowStyle, parsePageStyle]) {
+    const r = fn(src);
+    if (r.length) return r;
+  }
+  return asObjects(parseLegacy(src));
+}
+
+const PREMIUM = '\uD83D\uDC8E';
+const FIELD_MAX = 1024;
+const EMBED_BUDGET = 5300;
+
+// Group lines for one tab: "**Group**" then items separated by " \u00b7 " (premium items get a gem)
+function tabLines(t, cap) {
+  const lines = [];
+  let left = cap;
+  let hidden = 0;
+  for (const g of t.groups) {
+    const shown = [];
+    for (const it of g.items) {
+      if (left <= 0) { hidden++; continue; }
+      left--;
+      shown.push((it.premium ? PREMIUM + ' ' : '') + it.name.replace(/[`*_~|]/g, ''));
+    }
+    if (shown.length) lines.push((g.name ? '**' + g.name.replace(/[`*_~|]/g, '') + '**\n' : '') + shown.join(' \u00b7 '));
+  }
+  if (hidden) lines.push('*+' + hidden + ' more in the script*');
+  return lines;
+}
+
+function fieldsFor(tabs, cap) {
   const fields = [];
-  let budget = 5200;
-  const push = (name, lines) => {
-    if (!lines.length || fields.length >= 24) return;
-    const value = FENCE + 'diff\n' + lines.join('\n') + '\n' + FENCE;
-    if (value.length > budget) return;
-    budget -= value.length + name.length;
-    fields.push({ name, value, inline: false });
-  };
-  const size = (arr) => arr.join('\n').length + 20;
   for (const t of tabs) {
-    let lines = [];
+    const count = t.groups.reduce((a, g) => a + g.items.length, 0);
+    const prem = t.groups.reduce((a, g) => a + g.items.filter((i) => i.premium).length, 0);
+    const title = '\uD83D\uDCC2 ' + t.tab + '  \u2022  ' + count + (prem ? '  (' + PREMIUM + ' ' + prem + ')' : '');
+    let value = '';
     let first = true;
-    const flush = () => { push(first ? t.tab : '\u200b', lines); first = false; lines = []; };
-    for (const g of t.groups) {
-      const block = [...(g.name ? [g.name + ':'] : []), ...g.items.map((f) => '+ ' + f.replace(/`/g, "'"))];
-      if (lines.length && size([...lines, ...block]) > 1000) flush();
-      for (const line of block) {
-        if (lines.length && size([...lines, line]) > 1000) flush();
-        lines.push(line);
-      }
+    const flush = () => { if (value) fields.push({ name: first ? title.slice(0, 256) : '\u200b', value, inline: false }); first = false; value = ''; };
+    for (const line of tabLines(t, cap)) {
+      if (line.length > FIELD_MAX) { flush(); fields.push({ name: first ? title.slice(0, 256) : '\u200b', value: line.slice(0, FIELD_MAX - 1) + '\u2026', inline: false }); first = false; continue; }
+      if (value && (value + '\n\n' + line).length > FIELD_MAX) flush();
+      value = value ? value + '\n\n' + line : line;
     }
     flush();
   }
+  return fields;
+}
+
+const sizeOf = (fields) => fields.reduce((a, f) => a + f.name.length + f.value.length, 0);
+
+export function buildEmbed(game, tabs, icon) {
+  const total = tabs.reduce((a, t) => a + t.groups.reduce((b, g) => b + g.items.length, 0), 0);
+  const premium = tabs.reduce((a, t) => a + t.groups.reduce((b, g) => b + g.items.filter((i) => i.premium).length, 0), 0);
+  const free = total - premium;
+  // shrink the per-tab cap until the whole embed fits Discord's 6000-character limit
+  let cap = 80;
+  let fields = fieldsFor(tabs, cap);
+  while ((sizeOf(fields) > EMBED_BUDGET || fields.length > 22) && cap > 3) { cap = Math.floor(cap * 0.75); fields = fieldsFor(tabs, cap); }
+  while ((sizeOf(fields) > EMBED_BUDGET || fields.length > 22) && fields.length > 1) fields.pop();
+
+  const url = 'https://www.roblox.com/games/' + game.place_id;
+  const tier = game.premium ? PREMIUM + ' **Premium script**' : premium ? '\u2705 **Free** with ' + PREMIUM + ' **premium features**' : '\u2705 **Free script**';
+  const stats = total ? [
+    '\uD83D\uDCCA **' + total + '** features across **' + tabs.length + '** tab' + (tabs.length === 1 ? '' : 's'),
+    premium ? '\u2705 **' + free + '** free  \u2022  ' + PREMIUM + ' **' + premium + '** premium' : '',
+  ].filter(Boolean).join('\n') : '';
+  const description = [
+    game.description || '',
+    '',
+    tier,
+    stats,
+    '',
+    '\uD83C\uDFAE [Play on Roblox](' + url + ')  \u2022  \uD83D\uDCE5 Run the Zentynal loader and join the game',
+  ].filter((x, i, a) => !(x === '' && (i === 0 || a[i - 1] === ''))).join('\n');
+
+  if (premium && fields.length) fields.push({ name: '\u200b', value: PREMIUM + ' = needs a Zentynal premium key. Everything else is free.', inline: false });
   const embed = {
-    title: '[RELEASE] ' + game.name + ' \u2014 RELEASED',
-    url: 'https://www.roblox.com/games/' + game.place_id,
-    description: (game.description ? game.description + '\n' : '') + (game.premium ? '\uD83D\uDC8E Premium' : '\u2705 Free'),
+    author: { name: 'Zentynal Hub  \u2022  New game' },
+    title: '\uD83D\uDE80 ' + game.name + ' is now supported',
+    url,
+    description,
     color: COLOR,
     fields,
-    footer: { text: '[RELEASE] ' + game.name + (game.version ? ' \u2022 v' + game.version : '') },
+    footer: { text: 'Zentynal Hub' + (game.version ? ' \u2022 v' + game.version : '') + '  \u2022  ' + (game.place_ids ? game.place_ids.length + 1 : 1) + ' place' + ((game.place_ids && game.place_ids.length) ? 's' : '') },
     timestamp: new Date().toISOString(),
   };
   if (icon) embed.thumbnail = { url: icon };
@@ -189,9 +333,22 @@ async function scriptText(url) {
   }
 }
 
+// A short loader wrapper (like scripts/calamity_loader.lua) only fetches the real script: follow it.
+async function featureSource(game) {
+  let src = await scriptText(game.features_src || game.script);
+  if (!game.features_src && src.length < 8000) {
+    for (const m of src.matchAll(/["'](https:\/\/raw\.githubusercontent\.com\/[^"']+)["']/g)) {
+      if (m[1].endsWith('/') || /loader/i.test(m[1]) || m[1] === game.script) continue;
+      const real = await scriptText(m[1]);
+      if (real) { src = real; break; }
+    }
+  }
+  return src;
+}
+
 async function announce(game) {
-  const [src, icon] = await Promise.all([scriptText(game.script), gameIcon(game.place_id)]);
-  const embed = buildEmbed(game, parseFeatures(src), icon);
+  const [src, icon] = await Promise.all([featureSource(game), gameIcon(game.place_id)]);
+  const embed = buildEmbed(game, parseFeatures(src, game), icon);
   const body = {
     content: '<@&' + UPDATE_PING_ROLE + '>',
     embeds: [embed],
