@@ -283,6 +283,16 @@
       "description": "Free script with premium features. Premium unlocks XP Farm, Bounty Hunt, Raids, World Events, Webhook, Insta Kill, Network, Garden, Auto Roll, Stand Odds and Bounty Farm."
     },
     {
+      "name": "Attack on Titan Revolution",
+      "place_id": 14916516914,
+      "script": "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/scripts/aotr_loader.lua",
+      "premium": false,
+      "status": "online",
+      "version": "1.0.0",
+      "updated": "2026-12-31",
+      "description": "Free script on the Zentynal UI: lobby auto host and join for missions and raids up to Hard, nape farm with multi hit, reload, refill, grab escape and dodge, and auto re-run after every teleport."
+    },
+    {
       "name": "More games soon",
       "tag": "Suggest a game",
       "place_id": null,
