@@ -4,7 +4,7 @@
 	same as every other game. The script itself only runs when game.GameId == 4658598196.
 ]]
 local genv = (type(getgenv) == "function" and getgenv()) or _G
-local SCRIPT = "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/AttackOnTitanRevolution"
+local SCRIPT = "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/aotr"
 
 local z = genv.Zentynal
 local tier = string.lower(tostring(type(z) == "table" and z.tier or "free"))
