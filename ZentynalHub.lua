@@ -36,7 +36,7 @@ local Hub = {
 	GAMES_URL = REPO .. "games.json",
 	CHANGELOG_URL = REPO .. "changelog.json",
 	LOADER_URL = REPO .. "loader.lua",
-	DISCORD = "https://discord.gg/8nsm67njG",
+	DISCORD = "https://discord.gg/mUcHv3Czkt",
 }
 
 -- Charcoal + pink palette (classic look)
