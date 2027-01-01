@@ -1,16 +1,1 @@
-{
-  "games": [
-    {
-      "name": "Beyond Nen",
-      "place_id": 6016716328,
-      "place_ids": [
-        78073853031462
-      ],
-      "script": "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/scripts/beyond_secret_loader.lua",
-      "premium": false,
-      "status": "online",
-      "updated": "2026-12-05",
-      "description": "Auto farm, exam, quests, gathering, ESP and more."
-    }
-  ]
-}
+PLACEHOLDER
