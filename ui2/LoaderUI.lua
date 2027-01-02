@@ -696,29 +696,26 @@ function M.KeySystem(o)
 end
 
 -- ═══════════════════════════════════════════════════════════════════
--- Intro: Sharingan-style edit. Eye spins up, beat flashes + shake, zoom into the
--- pupil, white flash, then the logo and title slam in with a glitch. Tap/click/Space skips.
--- Blocks until it finishes (about 3.5s).
+-- Intro: the name letters drift around scattered, then slowly gather into the title
+-- over a faint spinning Sharingan ring. Tap/click/Space skips. Blocks ~9s.
 -- ═══════════════════════════════════════════════════════════════════
 function M.Intro(o)
 	o = o or {}
 	killOld("ZentynalIntro")
 	local accent = o.Accent or C.accent
 	local RED = Color3.fromRGB(214, 22, 42)
-	local DEEP = Color3.fromRGB(110, 6, 18)
-	local BLACK = Color3.fromRGB(0, 0, 0)
+	local BLACK = Color3.new(0, 0, 0)
 	local WHITE = Color3.new(1, 1, 1)
 
-	local screen = mk("ScreenGui", { Name = "ZentynalIntro", ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 10005 })
+	local screen = mk("ScreenGui", { Name = "ZentynalIntro", ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 10005 }, nil)
 	parentGui(screen)
 	local bg = mk("Frame", { BorderSizePixel = 0, BackgroundColor3 = BLACK, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, screen)
 	local stage = mk("CanvasGroup", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, screen)
-	local flash = mk("Frame", { BorderSizePixel = 0, BackgroundColor3 = WHITE, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 50 }, screen)
 
 	local vs = viewport()
-	local S = math.floor(math.min(vs.X, vs.Y) * 0.46)
-	local skip = false
-	local alive = true
+	local k = math.min(1, vs.X / 620)
+	local S = math.floor(math.min(vs.X, vs.Y) * 0.55)
+	local skip, alive = false, true
 	local inputConn = UserInputService.InputBegan:Connect(function(i)
 		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch
 			or (i.UserInputType == Enum.UserInputType.Keyboard and i.KeyCode == Enum.KeyCode.Space) then
@@ -728,11 +725,6 @@ function M.Intro(o)
 	local function pause(t)
 		local e = os.clock() + t
 		while os.clock() < e and not skip do task.wait() end
-	end
-	local function circle(parent, scale, color)
-		local f = mk("Frame", { BorderSizePixel = 0, BackgroundColor3 = color, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(scale, scale) }, parent)
-		mk("UICorner", { CornerRadius = UDim.new(1, 0) }, f)
-		return f
 	end
 	local function shake(mag, dur)
 		task.spawn(function()
@@ -744,140 +736,110 @@ function M.Intro(o)
 			if alive then stage.Position = UDim2.new() end
 		end)
 	end
-	local function hit(strength)
-		flash.BackgroundTransparency = 1 - strength
-		tween(flash, { BackgroundTransparency = 1 }, 0.2)
-		shake(math.floor(S * 0.03) + 2, 0.18)
-	end
 
-	-- speed rays behind the eye
-	local rays = mk("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(S * 3, S * 3) }, stage)
-	for i = 0, 27 do
-		local h = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Rotation = i * (360 / 28) }, rays)
-		local len = 0.25 + math.random() * 0.25
-		mk("Frame", { BorderSizePixel = 0, BackgroundColor3 = RED, BackgroundTransparency = 0.82, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.5 - len),
-			Size = UDim2.new(0, 2 + math.random(0, 3), len, 0) }, h)
+	-- faint Sharingan ring behind everything (slow spin)
+	local ring = mk("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(S, S) }, stage)
+	mk("UICorner", { CornerRadius = UDim.new(1, 0) }, ring)
+	local ringStroke = mk("UIStroke", { Color = RED, Thickness = 2, Transparency = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, ring)
+	local inner = mk("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.62, 0.62) }, ring)
+	mk("UICorner", { CornerRadius = UDim.new(1, 0) }, inner)
+	local innerStroke = mk("UIStroke", { Color = RED, Thickness = 1.5, Transparency = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, inner)
+	local spinner = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, ring)
+	local dots = {}
+	for n = 0, 2 do
+		local arm = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Rotation = n * 120 }, spinner)
+		local d = mk("Frame", { BorderSizePixel = 0, BackgroundColor3 = RED, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.19), Size = UDim2.fromOffset(math.max(8, S * 0.055), math.max(8, S * 0.055)) }, arm)
+		mk("UICorner", { CornerRadius = UDim.new(1, 0) }, d)
+		dots[#dots + 1] = d
 	end
-
-	-- the eye
-	local eye = mk("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(0, 0) }, stage)
-	local glow = mk("ImageLabel", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.9, 1.9),
-		Image = "rbxassetid://6014261993", ImageColor3 = RED, ImageTransparency = 0.4 }, eye)
-	local sclera = circle(eye, 1, DEEP)
-	mk("UIStroke", { Color = BLACK, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, sclera)
-	local iris = circle(eye, 0.94, RED)
-	mk("UIStroke", { Color = BLACK, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, iris)
-	local ring = circle(eye, 0.62, RED)
-	mk("UIStroke", { Color = BLACK, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, ring)
-	local spinner = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, eye)
-	for k = 0, 2 do
-		local th = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Rotation = k * 120 }, spinner)
-		for _, part in ipairs({ { 0, 0.15 }, { -13, 0.10 }, { -24, 0.06 } }) do
-			local ph = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Rotation = part[1] }, th)
-			local d = mk("Frame", { BorderSizePixel = 0, BackgroundColor3 = BLACK, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.19), Size = UDim2.fromScale(part[2], part[2]) }, ph)
-			mk("UICorner", { CornerRadius = UDim.new(1, 0) }, d)
-		end
-	end
-	local pupil = circle(eye, 0.2, BLACK)
-
-	-- spin speed ramps up the whole time
-	local t0 = os.clock()
+	local speed = 25
 	local rot = 0
 	local spinConn = RunService.RenderStepped:Connect(function(dt)
-		local t = os.clock() - t0
-		local w = 70 + (math.clamp(t / 1.7, 0, 1) ^ 2) * 1500
-		rot = rot + dt * w
+		rot = rot + dt * speed
 		spinner.Rotation = rot % 360
-		rays.Rotation = -(rot * 0.12) % 360
+		ring.Rotation = -(rot * 0.3) % 360
 	end)
 
-	local tileRef
+	-- scattered letters
+	local word = string.upper(tostring(o.Title or "Zentynal"))
+	local n = #word
+	local step = 46 * k
+	local letters = {}
+	for i = 1, n do
+		local size = math.floor((34 + math.random(0, 26)) * k)
+		local l = text(stage, { Text = string.sub(word, i, i), Font = Enum.Font.GothamBlack, Size = size, Color = RED,
+			Anchor = Vector2.new(0.5, 0.5), Sz = UDim2.fromOffset(60 * k, 60 * k), AlignX = Enum.TextXAlignment.Center,
+			Pos = UDim2.fromOffset(math.random(40, math.max(60, vs.X - 40)), math.random(40, math.max(60, vs.Y - 40))) })
+		l.TextTransparency = 1
+		l.Rotation = math.random(-60, 60)
+		letters[i] = l
+	end
+
 	local function play()
-		tween(bg, { BackgroundTransparency = 0 }, 0.2)
-		pause(0.15)
+		tween(bg, { BackgroundTransparency = 0 }, 0.8)
+		pause(0.9)
 		if skip then return end
-		tween(eye, { Size = UDim2.fromOffset(S, S) }, 0.55, Enum.EasingStyle.Back)
-		pause(0.55)
-		if skip then return end
-		for _, beat in ipairs({ { 0.42, 0.35 }, { 0.38, 0.45 }, { 0.3, 0.55 } }) do
-			hit(beat[2])
-			tween(eye, { Size = UDim2.fromOffset(S * 1.09, S * 1.09) }, 0.07)
-			pause(0.07)
-			tween(eye, { Size = UDim2.fromOffset(S, S) }, 0.18)
-			tween(pupil, { Size = UDim2.fromScale(0.26, 0.26) }, 0.08)
-			pause(beat[1])
-			tween(pupil, { Size = UDim2.fromScale(0.2, 0.2) }, 0.1)
+		-- letters fade in slowly, one by one, drifting around
+		tween(ringStroke, { Transparency = 0.75 }, 2)
+		tween(innerStroke, { Transparency = 0.82 }, 2)
+		for _, d in ipairs(dots) do tween(d, { BackgroundTransparency = 0.6 }, 2) end
+		for i, l in ipairs(letters) do
+			tween(l, { TextTransparency = 0.35 }, 0.9)
+			local p = l.Position
+			tween(l, { Position = UDim2.fromOffset(p.X.Offset + math.random(-50, 50), p.Y.Offset + math.random(-40, 40)), Rotation = l.Rotation + math.random(-25, 25) }, 3.2, Enum.EasingStyle.Sine)
+			pause(0.28)
 			if skip then return end
 		end
-		-- zoom into the pupil
-		tween(eye, { Size = UDim2.fromOffset(S * 10, S * 10) }, 0.5, Enum.EasingStyle.Expo, Enum.EasingDirection.In)
-		pause(0.48)
+		pause(1.3)
 		if skip then return end
-		flash.BackgroundTransparency = 0
-		eye:Destroy()
-		rays:Destroy()
-		shake(14, 0.3)
-		pause(0.06)
-		tween(flash, { BackgroundTransparency = 1 }, 0.35)
 
-		-- logo slam
-		local tile = logoMark(stage, 84, accent, o.Logo)
-		tileRef = tile
-		tile.AnchorPoint = Vector2.new(0.5, 0.5)
-		tile.Position = UDim2.new(0.5, 0, 0.5, -52)
-		local ts = mk("UIScale", { Scale = 2.6 }, tile)
-		tween(ts, { Scale = 1 }, 0.28, Enum.EasingStyle.Back)
-		pause(0.2)
-		hit(0.25)
-
-		local word = string.upper(tostring(o.Title or "Zentynal"))
-		local row = mk("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 30), Size = UDim2.fromOffset(0, 44), AutomaticSize = Enum.AutomaticSize.X }, stage)
-		local rl = mk("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 7), HorizontalAlignment = Enum.HorizontalAlignment.Center,
-			VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, row)
-		for i = 1, #word do
-			local l = text(row, { Text = string.sub(word, i, i), Font = Enum.Font.GothamBlack, Size = 36, Sz = UDim2.fromOffset(0, 44), Auto = Enum.AutomaticSize.X, Order = i, AlignX = Enum.TextXAlignment.Center })
-			l.TextTransparency = 1
-			local ls = mk("UIScale", { Scale = 2 }, l)
-			tween(l, { TextTransparency = 0 }, 0.12)
-			tween(ls, { Scale = 1 }, 0.22, Enum.EasingStyle.Back)
-			pause(0.05)
-			if skip then return end
+		-- gather into the name
+		speed = 140
+		for i, l in ipairs(letters) do
+			local x = (i - (n + 1) / 2) * step
+			tween(l, { Position = UDim2.new(0.5, x, 0.5, 0), Rotation = 0, TextTransparency = 0, Size = UDim2.fromOffset(60 * k, 60 * k) }, 1.5, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut)
+			l.TextSize = math.floor(48 * k)
+			pause(0.09)
 		end
-		shake(6, 0.15)
+		pause(1.6)
+		if skip then return end
 
-		-- accent line wipe
-		local line = mk("Frame", { BorderSizePixel = 0, BackgroundColor3 = accent, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 62), Size = UDim2.fromOffset(0, 2) }, stage)
-		tween(line, { Size = UDim2.fromOffset(300, 2) }, 0.35, Enum.EasingStyle.Quint)
+		-- arrive: letters turn white, ring pulses, soft shake
+		shake(5, 0.2)
+		for _, l in ipairs(letters) do tween(l, { TextColor3 = WHITE }, 0.5) end
+		tween(ringStroke, { Transparency = 0.2, Thickness = 3 }, 0.4)
+		tween(innerStroke, { Transparency = 0.4 }, 0.4)
+		for _, d in ipairs(dots) do tween(d, { BackgroundTransparency = 0.1 }, 0.4) end
+		local pulse = mk("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(S, S) }, stage)
+		mk("UICorner", { CornerRadius = UDim.new(1, 0) }, pulse)
+		local ps = mk("UIStroke", { Color = RED, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, pulse)
+		tween(pulse, { Size = UDim2.fromOffset(S * 1.8, S * 1.8) }, 1.1)
+		tween(ps, { Transparency = 1 }, 1.1)
+		pause(0.6)
+		tween(ringStroke, { Transparency = 0.8, Thickness = 2 }, 1)
+		tween(innerStroke, { Transparency = 0.9 }, 1)
 
-		-- glitch jitter on the title
-		for _ = 1, 6 do
-			row.Position = UDim2.new(0.5, math.random(-7, 7), 0.5, 30 + math.random(-3, 3))
-			pause(0.03)
-		end
-		row.Position = UDim2.new(0.5, 0, 0.5, 30)
-
-		-- typed subtitle
-		local sub = text(stage, { Text = "", Font = Enum.Font.GothamMedium, Size = 13, Color = C.dim, AnchorPoint = Vector2.new(0.5, 0.5), Pos = UDim2.new(0.5, 0, 0.5, 84),
+		local line = mk("Frame", { BorderSizePixel = 0, BackgroundColor3 = accent, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 48 * k), Size = UDim2.fromOffset(0, 2) }, stage)
+		tween(line, { Size = UDim2.fromOffset(n * step, 2) }, 0.8, Enum.EasingStyle.Quint)
+		local sub = text(stage, { Text = "", Font = Enum.Font.GothamMedium, Size = 13, Color = C.dim, Anchor = Vector2.new(0.5, 0.5), Pos = UDim2.new(0.5, 0, 0.5, 74 * k),
 			Sz = UDim2.fromOffset(420, 18), AlignX = Enum.TextXAlignment.Center })
 		local msg = "LOADING  " .. string.upper(tostring(o.Game or "SCRIPT"))
 		for i = 1, #msg do
 			sub.Text = string.sub(msg, 1, i)
-			pause(0.018)
+			pause(0.05)
 			if skip then return end
 		end
-		pause(o.Hold or 0.55)
+		pause(o.Hold or 1.4)
 	end
 	play()
 
-	-- fade out (fast if skipped)
 	alive = false
 	spinConn:Disconnect()
 	inputConn:Disconnect()
-	local fade = skip and 0.15 or 0.35
+	local fade = skip and 0.2 or 0.8
 	tween(stage, { GroupTransparency = 1 }, fade)
 	tween(bg, { BackgroundTransparency = 1 }, fade)
-	tween(flash, { BackgroundTransparency = 1 }, fade)
-	task.wait(fade + 0.03)
+	task.wait(fade + 0.05)
 	pcall(function() screen:Destroy() end)
 end
 
