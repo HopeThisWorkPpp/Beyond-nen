@@ -15,6 +15,9 @@ local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local CoreGui = game:GetService("CoreGui")
+local RunService = game:GetService("RunService")
+local GuiService = game:GetService("GuiService")
+local HttpService = game:GetService("HttpService")
 local TeleportService = game:GetService("TeleportService")
 local LocalPlayer = Players.LocalPlayer or Players.PlayerAdded:Wait()
 
@@ -93,6 +96,38 @@ end
 
 local function copy(s) if isFn(setclipboard) then pcall(setclipboard, s) end end
 
+local function envFn(name)
+	local G = (isFn(getgenv) and getgenv()) or _G
+	local f = G[name]
+	if isFn(f) then return f end
+end
+
+-- Opens a web page. Tries executor helpers, then Roblox's browser window. Always copies the link too.
+local function openLink(url)
+	copy(url)
+	for _, n in ipairs({ "openurl", "open_url", "OpenURL", "openbrowser" }) do
+		local f = envFn(n)
+		if f and pcall(f, url) then return true end
+	end
+	return (pcall(function() GuiService:OpenBrowserWindow(url) end))
+end
+
+-- Opens a Discord invite in the desktop app (works when Discord is running), else opens the link.
+local function openDiscord(url)
+	copy(url)
+	local code = tostring(url):match("discord%.gg/([%w%-_]+)") or tostring(url):match("invite/([%w%-_]+)")
+	local req = envFn("request") or envFn("http_request") or (syn and isFn(syn.request) and syn.request)
+	if code and req then
+		local ok, res = pcall(req, {
+			Url = "http://127.0.0.1:6463/rpc?v=1", Method = "POST",
+			Headers = { ["Content-Type"] = "application/json", ["Origin"] = "https://discord.com" },
+			Body = HttpService:JSONEncode({ cmd = "INVITE_BROWSER", args = { code = code }, nonce = HttpService:GenerateGUID(false) }),
+		})
+		if ok and res and (res.StatusCode == 200 or res.Success) then return true end
+	end
+	return openLink(url)
+end
+
 -- Vector "Z" mark, no image asset needed. Pass asset to use your own logo image instead.
 local function logoMark(parent, size, accent, asset)
 	local tile = mk("Frame", { Size = UDim2.fromOffset(size, size), BackgroundColor3 = accent, BorderSizePixel = 0 }, parent)
@@ -131,6 +166,10 @@ local LEFT = 250
 function M.Open(o)
 	o = o or {}
 	killOld("ZentynalLoader")
+	if o.Intro ~= false and not M._introPlayed then
+		M._introPlayed = true
+		pcall(M.Intro, { Title = o.Title, Accent = o.Accent, Logo = o.Logo, Game = o.GameName })
+	end
 	local P = setmetatable({ accent = o.Accent or C.accent }, { __index = C })
 	local conns = {}
 	local function track(c) conns[#conns + 1] = c return c end
@@ -143,7 +182,14 @@ function M.Open(o)
 	local root = mk("CanvasGroup", { BorderSizePixel = 0, BackgroundColor3 = P.bg, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(W, H), GroupTransparency = 1 }, screen)
 	corner(root, 10)
-	stroke(root, P.stroke, 1)
+	local rootStroke = stroke(root, Color3.new(1, 1, 1), 1.5)
+	local rootGrad = mk("UIGradient", {
+		Color = ColorSequence.new(P.accent, P.strokeHi),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.15), NumberSequenceKeypoint.new(0.5, 0.9), NumberSequenceKeypoint.new(1, 0) }),
+	}, rootStroke)
+	task.spawn(function()
+		while screen.Parent do rootGrad.Rotation = (rootGrad.Rotation + 1.6) % 360 task.wait(0.02) end
+	end)
 	local vs = viewport()
 	local fit = math.clamp(math.min((vs.X - 20) / W, (vs.Y - 20) / H), 0.5, 1)
 	local sc = mk("UIScale", { Scale = fit * 0.94 }, root)
@@ -159,6 +205,18 @@ function M.Open(o)
 	mark.Position = UDim2.fromOffset(20, 20)
 	local ms = mk("UIScale", { Scale = 0.4 }, mark)
 	tween(ms, { Scale = 1 }, 0.55, Enum.EasingStyle.Back)
+	task.spawn(function()
+		task.wait(0.6)
+		while screen.Parent do
+			local ring = mk("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(37, 37), Size = UDim2.fromOffset(34, 34) }, head)
+			corner(ring, 9)
+			local rst = stroke(ring, P.accent, 1.5)
+			tween(ring, { Size = UDim2.fromOffset(58, 58) }, 1.4, Enum.EasingStyle.Quad)
+			tween(rst, { Transparency = 1 }, 1.4)
+			task.delay(1.5, function() ring:Destroy() end)
+			task.wait(1.8)
+		end
+	end)
 	text(head, { Text = string.upper(tostring(o.Title or "Zentynal")), Font = Enum.Font.GothamBlack, Size = 15, Pos = UDim2.fromOffset(64, 20), Sz = UDim2.fromOffset(170, 18) })
 	text(head, { Text = tostring(o.Subtitle or "Script Hub"), Size = 11, Color = P.dim, Pos = UDim2.fromOffset(64, 38), Sz = UDim2.fromOffset(170, 14) })
 
@@ -240,10 +298,18 @@ function M.Open(o)
 	track(getBtn.MouseButton1Click:Connect(function()
 		local url = o.GetKeyUrl
 		if isFn(url) then local ok, r = pcall(url) url = ok and r or nil end
-		if url then copy(url) setStatus("Key link copied. Paste it in your browser.", P.good) else setStatus("Key link not set up yet.", P.warn) end
+		if url then
+			openLink(url)
+			setStatus("Opening the key site... (link also copied)", P.good)
+		else
+			setStatus("Key link not set up yet.", P.warn)
+		end
 	end))
 	track(dcBtn.MouseButton1Click:Connect(function()
-		if o.Discord then copy(o.Discord) setStatus("Discord invite copied.", P.good) end
+		if o.Discord then
+			openDiscord(o.Discord)
+			setStatus("Opening Discord... (invite also copied)", P.good)
+		end
 	end))
 
 	-- message box (replaces the key box)
@@ -358,28 +424,66 @@ function M.Open(o)
 	track(actBtn.MouseButton1Click:Connect(function() if selected and not selected.isCurrent then teleport(selected.game) end end))
 
 	local function select(entry)
-		if selected then tween(selected.stroke, { Color = P.stroke }, 0.15) end
+		if selected then
+			tween(selected.stroke, { Color = P.stroke }, 0.15)
+			selected.stroke.Thickness = 1
+			if not selected.isCurrent then tween(selected.selBar, { Size = UDim2.fromOffset(3, 0) }, 0.2) end
+		end
 		selected = entry
-		if entry then tween(entry.stroke, { Color = P.accent }, 0.15) end
+		if entry then
+			tween(entry.stroke, { Color = P.accent }, 0.15)
+			entry.stroke.Thickness = 1.5
+			tween(entry.selBar, { Size = UDim2.fromOffset(3, 58) }, 0.3, Enum.EasingStyle.Quint)
+			actName.TextTransparency = 1
+			actSub.TextTransparency = 1
+			tween(actName, { TextTransparency = 0 }, 0.25)
+			tween(actSub, { TextTransparency = 0 }, 0.4)
+		end
 		updateAction()
 	end
 
+	-- game icons: games.json "image", else the Roblox experience icon (looked up by place id)
+	local universeCache = {}
+	local function loadIcon(g, isCurrent, imgLabel, delay)
+		task.spawn(function()
+			task.wait(delay)
+			local uid = tonumber(g.universe_id) or ((isCurrent and game.GameId ~= 0) and game.GameId) or nil
+			local pid = tonumber(g.place_id) or (type(g.place_ids) == "table" and tonumber(g.place_ids[1])) or nil
+			if not uid and pid then
+				if universeCache[pid] == nil then
+					local ok, body = pcall(function() return game:HttpGet("https://apis.roblox.com/universes/v1/places/" .. pid .. "/universe") end)
+					universeCache[pid] = false
+					if ok and type(body) == "string" then
+						local ok2, d = pcall(function() return HttpService:JSONDecode(body) end)
+						if ok2 and type(d) == "table" and tonumber(d.universeId) then universeCache[pid] = tonumber(d.universeId) end
+					end
+				end
+				uid = universeCache[pid] or nil
+			end
+			if uid and imgLabel.Parent then
+				imgLabel.Image = "rbxthumb://type=GameIcon&id=" .. uid .. "&w=150&h=150"
+				tween(imgLabel, { ImageTransparency = 0 }, 0.4)
+			end
+		end)
+	end
+
 	local function makeCard(g, idx, isCurrent)
-		local holder = mk("CanvasGroup", { BorderSizePixel = 0, BackgroundColor3 = P.panel, Size = UDim2.new(1, 0, 0, 58), LayoutOrder = idx, GroupTransparency = 1 }, list)
+		local wrap = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 58), LayoutOrder = idx }, list)
+		local holder = mk("CanvasGroup", { BorderSizePixel = 0, BackgroundColor3 = P.panel, Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(-28, 0), GroupTransparency = 1 }, wrap)
 		corner(holder, 6)
 		local st = stroke(holder, P.stroke, 1)
-		if isCurrent then
-			mk("Frame", { BorderSizePixel = 0, BackgroundColor3 = P.accent, Size = UDim2.fromOffset(3, 58) }, holder)
-		end
-		local icon = mk("Frame", { BorderSizePixel = 0, BackgroundColor3 = P.panel2, Position = UDim2.fromOffset(14, 10), Size = UDim2.fromOffset(38, 38) }, holder)
+		local selBar = mk("Frame", { BorderSizePixel = 0, BackgroundColor3 = P.accent, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5),
+			Size = UDim2.fromOffset(3, isCurrent and 58 or 0) }, holder)
+		local icon = mk("Frame", { BorderSizePixel = 0, BackgroundColor3 = P.panel2, Position = UDim2.fromOffset(14, 10), Size = UDim2.fromOffset(38, 38), ClipsDescendants = true }, holder)
 		corner(icon, 6)
-		if type(g.image) == "string" and g.image ~= "" then
-			local im = mk("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = g.image, ScaleType = Enum.ScaleType.Crop }, icon)
-			corner(im, 6)
-		else
-			text(icon, { Text = string.upper(string.sub(tostring(g.name or "?"), 1, 1)), Font = Enum.Font.GothamBlack, Size = 16, Color = isCurrent and P.accent or P.dim,
-				Sz = UDim2.fromScale(1, 1), AlignX = Enum.TextXAlignment.Center })
-		end
+		text(icon, { Text = string.upper(string.sub(tostring(g.name or "?"), 1, 1)), Font = Enum.Font.GothamBlack, Size = 16, Color = isCurrent and P.accent or P.dim,
+			Sz = UDim2.fromScale(1, 1), AlignX = Enum.TextXAlignment.Center })
+		local hasImg = type(g.image) == "string" and g.image ~= ""
+		local im = mk("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = hasImg and g.image or "", ImageTransparency = hasImg and 0 or 1,
+			ScaleType = Enum.ScaleType.Crop }, icon)
+		corner(im, 6)
+		if not hasImg then loadIcon(g, isCurrent, im, 0.08 * idx) end
+
 		text(holder, { Text = tostring(g.name or "Unknown"), Font = Enum.Font.GothamBold, Size = 13, Pos = UDim2.fromOffset(62, 10), Sz = UDim2.new(1, -62 - 100, 0, 16), Truncate = true })
 		text(holder, { Text = tostring(g.description or (g.premium and "Premium script" or "Free script")), Size = 11, Color = P.dim, Pos = UDim2.fromOffset(62, 29),
 			Sz = UDim2.new(1, -62 - 100, 0, 14), Truncate = true })
@@ -393,7 +497,6 @@ function M.Open(o)
 		pad(badge, 0, 0, 6, 6)
 		text(badge, { Text = tag, Font = Enum.Font.GothamBold, Size = 9, Color = tagColor, Sz = UDim2.fromOffset(0, 16), Auto = Enum.AutomaticSize.X })
 		if isCurrent and g.premium then
-			-- current game is premium: show that too
 			text(holder, { Text = "PREMIUM KEY", Font = Enum.Font.GothamBold, Size = 9, Color = P.gold, AnchorPoint = Vector2.new(1, 0), Pos = UDim2.new(1, -12, 0, 32), Sz = UDim2.fromOffset(80, 12), AlignX = Enum.TextXAlignment.Right })
 		else
 			local stat = string.lower(tostring(g.status or ""))
@@ -405,10 +508,26 @@ function M.Open(o)
 		end
 
 		local hit = mk("TextButton", { BackgroundTransparency = 1, Text = "", Size = UDim2.fromScale(1, 1), ZIndex = 5 }, holder)
-		local entry = { holder = holder, stroke = st, game = g, isCurrent = isCurrent }
-		track(hit.MouseEnter:Connect(function() if selected ~= entry then tween(st, { Color = P.strokeHi }, 0.1) end tween(holder, { BackgroundColor3 = P.panel2 }, 0.1) end))
-		track(hit.MouseLeave:Connect(function() if selected ~= entry then tween(st, { Color = P.stroke }, 0.15) end tween(holder, { BackgroundColor3 = P.panel }, 0.15) end))
+		local entry = { wrap = wrap, holder = holder, stroke = st, selBar = selBar, game = g, isCurrent = isCurrent }
+		track(hit.MouseEnter:Connect(function()
+			if selected ~= entry then tween(st, { Color = P.strokeHi }, 0.1) end
+			tween(holder, { BackgroundColor3 = P.panel2, Position = UDim2.fromOffset(5, 0) }, 0.14, Enum.EasingStyle.Quint)
+		end))
+		track(hit.MouseLeave:Connect(function()
+			if selected ~= entry then tween(st, { Color = P.stroke }, 0.15) end
+			tween(holder, { BackgroundColor3 = P.panel, Position = UDim2.fromOffset(0, 0) }, 0.2, Enum.EasingStyle.Quint)
+		end))
 		track(hit.MouseButton1Click:Connect(function() select(entry) end))
+		if isCurrent then
+			task.spawn(function()
+				while wrap.Parent do
+					tween(selBar, { BackgroundColor3 = P.accent:Lerp(Color3.new(1, 1, 1), 0.55) }, 0.8, Enum.EasingStyle.Sine)
+					task.wait(0.8)
+					tween(selBar, { BackgroundColor3 = P.accent }, 0.8, Enum.EasingStyle.Sine)
+					task.wait(0.8)
+				end
+			end)
+		end
 		return entry
 	end
 
@@ -426,7 +545,7 @@ function M.Open(o)
 		skelAlive = false
 		for _, set in ipairs(skeletons) do set[1]:Destroy() end
 		skeletons = {}
-		for _, c in ipairs(cards) do c.holder:Destroy() end
+		for _, c in ipairs(cards) do c.wrap:Destroy() end
 		cards = {}
 		selected = nil
 		games = type(games) == "table" and games or {}
@@ -443,8 +562,8 @@ function M.Open(o)
 			local entry = makeCard(it.g, idx, it.cur)
 			cards[#cards + 1] = entry
 			if it.cur then currentGame = entry end
-			task.delay(0.05 * (idx - 1), function()
-				if entry.holder.Parent then tween(entry.holder, { GroupTransparency = 0 }, 0.3) end
+			task.delay(0.07 * (idx - 1), function()
+				if entry.holder.Parent then tween(entry.holder, { GroupTransparency = 0, Position = UDim2.fromOffset(0, 0) }, 0.5, Enum.EasingStyle.Quint) end
 			end)
 		end
 		if currentGame then select(currentGame) else updateAction() end
@@ -453,7 +572,7 @@ function M.Open(o)
 	track(search:GetPropertyChangedSignal("Text"):Connect(function()
 		local q = string.lower(search.Text or "")
 		for _, c in ipairs(cards) do
-			c.holder.Visible = q == "" or string.find(string.lower(tostring(c.game.name or "")), q, 1, true) ~= nil
+			c.wrap.Visible = q == "" or string.find(string.lower(tostring(c.game.name or "")), q, 1, true) ~= nil
 		end
 	end))
 
@@ -574,6 +693,192 @@ function M.KeySystem(o)
 	local ok, key = ui:AskKey(o)
 	if ok then ui:Close() end
 	return ok, key
+end
+
+-- ═══════════════════════════════════════════════════════════════════
+-- Intro: Sharingan-style edit. Eye spins up, beat flashes + shake, zoom into the
+-- pupil, white flash, then the logo and title slam in with a glitch. Tap/click/Space skips.
+-- Blocks until it finishes (about 3.5s).
+-- ═══════════════════════════════════════════════════════════════════
+function M.Intro(o)
+	o = o or {}
+	killOld("ZentynalIntro")
+	local accent = o.Accent or C.accent
+	local RED = Color3.fromRGB(214, 22, 42)
+	local DEEP = Color3.fromRGB(110, 6, 18)
+	local BLACK = Color3.fromRGB(0, 0, 0)
+	local WHITE = Color3.new(1, 1, 1)
+
+	local screen = mk("ScreenGui", { Name = "ZentynalIntro", ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 10005 })
+	parentGui(screen)
+	local bg = mk("Frame", { BorderSizePixel = 0, BackgroundColor3 = BLACK, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, screen)
+	local stage = mk("CanvasGroup", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, screen)
+	local flash = mk("Frame", { BorderSizePixel = 0, BackgroundColor3 = WHITE, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 50 }, screen)
+
+	local vs = viewport()
+	local S = math.floor(math.min(vs.X, vs.Y) * 0.46)
+	local skip = false
+	local alive = true
+	local inputConn = UserInputService.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch
+			or (i.UserInputType == Enum.UserInputType.Keyboard and i.KeyCode == Enum.KeyCode.Space) then
+			skip = true
+		end
+	end)
+	local function pause(t)
+		local e = os.clock() + t
+		while os.clock() < e and not skip do task.wait() end
+	end
+	local function circle(parent, scale, color)
+		local f = mk("Frame", { BorderSizePixel = 0, BackgroundColor3 = color, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(scale, scale) }, parent)
+		mk("UICorner", { CornerRadius = UDim.new(1, 0) }, f)
+		return f
+	end
+	local function shake(mag, dur)
+		task.spawn(function()
+			local e = os.clock() + dur
+			while os.clock() < e and alive do
+				stage.Position = UDim2.fromOffset(math.random(-mag, mag), math.random(-mag, mag))
+				task.wait(0.02)
+			end
+			if alive then stage.Position = UDim2.new() end
+		end)
+	end
+	local function hit(strength)
+		flash.BackgroundTransparency = 1 - strength
+		tween(flash, { BackgroundTransparency = 1 }, 0.2)
+		shake(math.floor(S * 0.03) + 2, 0.18)
+	end
+
+	-- speed rays behind the eye
+	local rays = mk("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(S * 3, S * 3) }, stage)
+	for i = 0, 27 do
+		local h = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Rotation = i * (360 / 28) }, rays)
+		local len = 0.25 + math.random() * 0.25
+		mk("Frame", { BorderSizePixel = 0, BackgroundColor3 = RED, BackgroundTransparency = 0.82, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.5 - len),
+			Size = UDim2.new(0, 2 + math.random(0, 3), len, 0) }, h)
+	end
+
+	-- the eye
+	local eye = mk("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(0, 0) }, stage)
+	local glow = mk("ImageLabel", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.9, 1.9),
+		Image = "rbxassetid://6014261993", ImageColor3 = RED, ImageTransparency = 0.4 }, eye)
+	local sclera = circle(eye, 1, DEEP)
+	mk("UIStroke", { Color = BLACK, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, sclera)
+	local iris = circle(eye, 0.94, RED)
+	mk("UIStroke", { Color = BLACK, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, iris)
+	local ring = circle(eye, 0.62, RED)
+	mk("UIStroke", { Color = BLACK, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, ring)
+	local spinner = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, eye)
+	for k = 0, 2 do
+		local th = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Rotation = k * 120 }, spinner)
+		for _, part in ipairs({ { 0, 0.15 }, { -13, 0.10 }, { -24, 0.06 } }) do
+			local ph = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Rotation = part[1] }, th)
+			local d = mk("Frame", { BorderSizePixel = 0, BackgroundColor3 = BLACK, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.19), Size = UDim2.fromScale(part[2], part[2]) }, ph)
+			mk("UICorner", { CornerRadius = UDim.new(1, 0) }, d)
+		end
+	end
+	local pupil = circle(eye, 0.2, BLACK)
+
+	-- spin speed ramps up the whole time
+	local t0 = os.clock()
+	local rot = 0
+	local spinConn = RunService.RenderStepped:Connect(function(dt)
+		local t = os.clock() - t0
+		local w = 70 + (math.clamp(t / 1.7, 0, 1) ^ 2) * 1500
+		rot = rot + dt * w
+		spinner.Rotation = rot % 360
+		rays.Rotation = -(rot * 0.12) % 360
+	end)
+
+	local tileRef
+	local function play()
+		tween(bg, { BackgroundTransparency = 0 }, 0.2)
+		pause(0.15)
+		if skip then return end
+		tween(eye, { Size = UDim2.fromOffset(S, S) }, 0.55, Enum.EasingStyle.Back)
+		pause(0.55)
+		if skip then return end
+		for _, beat in ipairs({ { 0.42, 0.35 }, { 0.38, 0.45 }, { 0.3, 0.55 } }) do
+			hit(beat[2])
+			tween(eye, { Size = UDim2.fromOffset(S * 1.09, S * 1.09) }, 0.07)
+			pause(0.07)
+			tween(eye, { Size = UDim2.fromOffset(S, S) }, 0.18)
+			tween(pupil, { Size = UDim2.fromScale(0.26, 0.26) }, 0.08)
+			pause(beat[1])
+			tween(pupil, { Size = UDim2.fromScale(0.2, 0.2) }, 0.1)
+			if skip then return end
+		end
+		-- zoom into the pupil
+		tween(eye, { Size = UDim2.fromOffset(S * 10, S * 10) }, 0.5, Enum.EasingStyle.Expo, Enum.EasingDirection.In)
+		pause(0.48)
+		if skip then return end
+		flash.BackgroundTransparency = 0
+		eye:Destroy()
+		rays:Destroy()
+		shake(14, 0.3)
+		pause(0.06)
+		tween(flash, { BackgroundTransparency = 1 }, 0.35)
+
+		-- logo slam
+		local tile = logoMark(stage, 84, accent, o.Logo)
+		tileRef = tile
+		tile.AnchorPoint = Vector2.new(0.5, 0.5)
+		tile.Position = UDim2.new(0.5, 0, 0.5, -52)
+		local ts = mk("UIScale", { Scale = 2.6 }, tile)
+		tween(ts, { Scale = 1 }, 0.28, Enum.EasingStyle.Back)
+		pause(0.2)
+		hit(0.25)
+
+		local word = string.upper(tostring(o.Title or "Zentynal"))
+		local row = mk("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 30), Size = UDim2.fromOffset(0, 44), AutomaticSize = Enum.AutomaticSize.X }, stage)
+		local rl = mk("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 7), HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, row)
+		for i = 1, #word do
+			local l = text(row, { Text = string.sub(word, i, i), Font = Enum.Font.GothamBlack, Size = 36, Sz = UDim2.fromOffset(0, 44), Auto = Enum.AutomaticSize.X, Order = i, AlignX = Enum.TextXAlignment.Center })
+			l.TextTransparency = 1
+			local ls = mk("UIScale", { Scale = 2 }, l)
+			tween(l, { TextTransparency = 0 }, 0.12)
+			tween(ls, { Scale = 1 }, 0.22, Enum.EasingStyle.Back)
+			pause(0.05)
+			if skip then return end
+		end
+		shake(6, 0.15)
+
+		-- accent line wipe
+		local line = mk("Frame", { BorderSizePixel = 0, BackgroundColor3 = accent, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 62), Size = UDim2.fromOffset(0, 2) }, stage)
+		tween(line, { Size = UDim2.fromOffset(300, 2) }, 0.35, Enum.EasingStyle.Quint)
+
+		-- glitch jitter on the title
+		for _ = 1, 6 do
+			row.Position = UDim2.new(0.5, math.random(-7, 7), 0.5, 30 + math.random(-3, 3))
+			pause(0.03)
+		end
+		row.Position = UDim2.new(0.5, 0, 0.5, 30)
+
+		-- typed subtitle
+		local sub = text(stage, { Text = "", Font = Enum.Font.GothamMedium, Size = 13, Color = C.dim, AnchorPoint = Vector2.new(0.5, 0.5), Pos = UDim2.new(0.5, 0, 0.5, 84),
+			Sz = UDim2.fromOffset(420, 18), AlignX = Enum.TextXAlignment.Center })
+		local msg = "LOADING  " .. string.upper(tostring(o.Game or "SCRIPT"))
+		for i = 1, #msg do
+			sub.Text = string.sub(msg, 1, i)
+			pause(0.018)
+			if skip then return end
+		end
+		pause(o.Hold or 0.55)
+	end
+	play()
+
+	-- fade out (fast if skipped)
+	alive = false
+	spinConn:Disconnect()
+	inputConn:Disconnect()
+	local fade = skip and 0.15 or 0.35
+	tween(stage, { GroupTransparency = 1 }, fade)
+	tween(bg, { BackgroundTransparency = 1 }, fade)
+	tween(flash, { BackgroundTransparency = 1 }, fade)
+	task.wait(fade + 0.03)
+	pcall(function() screen:Destroy() end)
 end
 
 -- Toasts (bottom-right)
