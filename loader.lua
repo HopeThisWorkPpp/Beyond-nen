@@ -1,4 +1,4 @@
--- Zentynal Hub loader
+-- Zentynal Hub loader (flat dark UI)
 -- Usage: loadstring(game:HttpGet("https://zentynal.com/l"))()
 -- Flow: key screen -> server checks key + device -> server returns the game script if the game is supported -> run it.
 --
@@ -292,6 +292,16 @@ local function applyGameFixups(src, entry, tier)
 	return src
 end
 
+local UI_URL = "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/ui2/LoaderUI.lua"
+local uiSrc = httpGet(UI_URL .. "?t=" .. tostring(os.time()))
+if not uiSrc then error("[Zentynal] Could not download the UI") end
+local LoaderUI = loadstring(uiSrc, "@ZentynalLoaderUI")()
+local ui = LoaderUI.Open({
+	Title = "Zentynal", Subtitle = "Script Hub", Discord = DISCORD, GetKeyUrl = KEY_PAGE,
+	SaveFile = "Zentynal/key.txt",
+})
+ui:Status("Downloading hub...", 0.15)
+
 local hubSrc = httpGet(HUB_URL .. "?t=" .. tostring(math.floor(os.time() / 60))) or httpGet(HUB_URL)
 if not hubSrc then error("[Zentynal] Could not download the hub") end
 local hubFn, hubErr = loadstring(hubSrc, "@ZentynalHub")
@@ -311,7 +321,17 @@ pcall(function()
 		if hit then g.place_id = game.PlaceId end
 	end
 end)
+ui:Status("Loading library...", 0.4)
+-- flat black library (same API as ZentynalLib; game scripts are unchanged). Falls back to the normal library.
+do
+	local flatSrc = httpGet("https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/ui2/ZentynalLibFlat.lua?t=" .. tostring(math.floor(os.time() / 60)))
+	local flatFn = flatSrc and loadstring(flatSrc, "@ZentynalLibFlat")
+	local okFlat, flatLib = false, nil
+	if flatFn then okFlat, flatLib = pcall(flatFn) end
+	if okFlat and type(flatLib) == "table" then pcall(Hub.UseLib, flatLib) end
+end
 local lib = Hub.LoadLib()
+ui:Status("Fetching games...", 0.55)
 
 local gameScript, info
 local accepted = false
@@ -321,9 +341,11 @@ local premiumMsg
 
 -- games.json entry for the current place (script path + premium flag)
 local gameEntry
+local allGames = {}
 do
 	local data = decode(httpGet(REPO .. "games.json?t=" .. tostring(math.floor(os.time() / 60))))
 	if data and type(data.games) == "table" then
+		allGames = data.games
 		for _, g in ipairs(data.games) do
 			local hit = tonumber(g.place_id) == game.PlaceId
 			if not hit and g.universe_id and tonumber(g.universe_id) == game.GameId then hit = true end
@@ -334,6 +356,9 @@ do
 		end
 	end
 end
+
+ui:SetGames(allGames)
+ui:Status("Games loaded", 0.7)
 
 -- Codes the free key server cannot answer for us. A premium key that hits one
 -- of these must stop here instead of falling through to a generic "Invalid key".
@@ -427,16 +452,12 @@ local function copyKeyPage()
 end
 copyKeyPage() -- key page link is on the clipboard when the key screen opens
 
-lib.KeySystem({
-	Title = "Zentynal Hub",
-	Subtitle = "Key System",
-	Discord = DISCORD,
+ui:AskKey({
 	SaveFile = "Zentynal/key.txt",
-	Note = "1. Open zentynal.com/key (link copied)\n2. Complete the steps to get your key\n3. Paste your key below",
 	Validate = checkKey,
 })
 
-if not accepted then return end
+if not accepted then pcall(function() ui:Close() end) return end
 local tier = info and info.tier or "free"
 ENV.Zentynal = { tier = tier, expires_at = info and info.expires_at, hwid = HWID, discord = DISCORD, supported = gameScript ~= nil }
 
@@ -515,21 +536,21 @@ end
 -- ╚═══════════════════════ END PRESENCE ══════════════════════════════╝
 
 if premiumLocked then
-	local window = Hub.Unsupported({ Lib = lib })
 	if premiumTransient then
-		window:Notify({ Title = "Load failed", Content = premiumMsg or "Couldn't load the script. Re-run the loader to retry.", Duration = 10 })
+		ui:Message("Load failed", premiumMsg or "Couldn't load the script. Re-run the loader to retry.", "bad")
 	else
-		window:Notify({ Title = "Premium required", Content = "This game needs a premium key. Buy one in the Discord (buy-premium).", Duration = 8 })
+		ui:Message("Premium required", "This game needs a premium key. Buy one in the Discord (buy-premium).", "warn")
 	end
 	return
 end
 
 if not gameScript then
-	-- Unsupported game: the key is accepted and saved. Show the hub with a "not supported yet" card.
-	Hub.Unsupported({ Lib = lib })
+	ui:Message("Not supported yet", "Your key is saved. Pick a supported game from the list and teleport to it.", "accent")
 	return
 end
 
+ui:Status("Loading script...", 1)
+ui:Close()
 lib.DestroyAll()
 gameScript = applyGameFixups(gameScript, gameEntry, tier)
 local fn, err = loadstring(gameScript, "@Zentynal-" .. tostring(info and info.game or "game"))
