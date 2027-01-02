@@ -4,7 +4,7 @@
       "name": "Beyond Nen",
       "place_id": 6016716328,
       "place_ids": [78073853031462],
-      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/Beyond",
+      "script": "Beyond",
       "premium": false,
       "status": "online",
       "updated": "2026-12-05",
@@ -14,7 +14,7 @@
       "name": "Practical Basketball",
       "place_id": 124235162470177,
       "place_ids": [124235162470177, 115491614485922, 85576197307056, 119587547774646],
-      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/PracticalBasketball",
+      "script": "PracticalBasketball",
       "image": "rbxassetid://100407803734412",
       "premium": true,
       "status": "online",
@@ -26,7 +26,7 @@
       "name": "The Forge",
       "place_id": 76558904092080,
       "place_ids": [76558904092080, 129009554587176, 131884594917121, 74414241680540, 77021753415709, 84980181568016],
-      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/Theforge",
+      "script": "Theforge",
       "premium": false,
       "status": "online",
       "updated": "2026-12-05",
@@ -35,13 +35,13 @@
     {
       "name": "Throw Food For Animals",
       "place_id": 120219252362013,
-      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/ThrowFoodForAnimals",
+      "script": "ThrowFoodForAnimals",
       "premium": false
     },
     {
       "name": "Half Punch",
       "place_id": 73547227876007,
-      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/HalfPunch",
+      "script": "HalfPunch",
       "premium": false,
       "status": "online",
       "updated": "2026-12-08",
@@ -50,7 +50,7 @@
     {
       "name": "Snipe for Animals",
       "place_id": 134649509355224,
-      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/SnipeForAnimals",
+      "script": "SnipeForAnimals",
       "premium": false,
       "status": "online",
       "version": "1.9.4",
@@ -60,7 +60,7 @@
     {
       "name": "RoChess!",
       "place_id": 130878180532794,
-      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/RoChess",
+      "script": "RoChess",
       "premium": false,
       "status": "online",
       "version": "1.0.5",
@@ -71,7 +71,7 @@
       "name": "Rob Rush",
       "place_id": 134478737307892,
       "place_ids": [134478737307892, 106029229464386],
-      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/RobRush",
+      "script": "RobRush",
       "premium": false,
       "status": "online",
       "updated": "2026-12-09"
@@ -79,7 +79,7 @@
     {
       "name": "Cast For Sea Monsters",
       "place_id": 92217196997060,
-      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/CastForSeaMonsters",
+      "script": "CastForSeaMonsters",
       "premium": false,
       "status": "online",
       "version": "0.1.11",
@@ -89,7 +89,7 @@
     {
       "name": "Grow Wings",
       "place_id": 135213262003668,
-      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/GrowWings",
+      "script": "GrowWings",
       "premium": false,
       "status": "online",
       "version": "1.0.0",
@@ -99,7 +99,7 @@
     {
       "name": "Burn Every Pixel",
       "place_id": 80334177393114,
-      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/BurnEveryPixel",
+      "script": "BurnEveryPixel",
       "premium": false,
       "status": "online",
       "version": "1.0.0",
@@ -109,7 +109,7 @@
     {
       "name": "Fisch",
       "place_id": 16732694052,
-      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/Fisch",
+      "script": "Fisch",
       "premium": false,
       "status": "online",
       "updated": "2026-12-12",
@@ -119,7 +119,7 @@
       "name": "Fight in a Town",
       "place_id": 8839087061,
       "place_ids": [8839087061, 127277800547133],
-      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/FightInATown",
+      "script": "FightInATown",
       "premium": false,
       "status": "online",
       "version": "1.0.0",
@@ -129,7 +129,7 @@
     {
       "name": "Urban Reload",
       "place_id": 84448037861644,
-      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/UrbanReload",
+      "script": "UrbanReload",
       "premium": false,
       "status": "online",
       "version": "1.0.0",
@@ -139,7 +139,7 @@
     {
       "name": "Azure Latch",
       "place_id": 94647229517154,
-      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/AzureLatch",
+      "script": "AzureLatch",
       "premium": false,
       "status": "online",
       "updated": "2026-12-13"
@@ -148,7 +148,7 @@
       "name": "Tower Defense Simulator",
       "place_id": 3260590327,
       "place_ids": [3260590327, 5591597781],
-      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/TowerDefenseSimulator",
+      "script": "TowerDefenseSimulator",
       "premium": false,
       "status": "online",
       "version": "1.0.0",
@@ -158,7 +158,7 @@
     {
       "name": "Forsaken",
       "place_id": 18687417158,
-      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/Forsaken",
+      "script": "Forsaken",
       "premium": false,
       "status": "online",
       "version": "1.0.0",
@@ -168,7 +168,7 @@
     {
       "name": "Ability Craft",
       "place_id": 100528969248837,
-      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/AbilityCraft",
+      "script": "AbilityCraft",
       "premium": false,
       "status": "online",
       "version": "1.0.0",
@@ -178,7 +178,7 @@
     {
       "name": "Murder Mystery 2",
       "place_id": 142823291,
-      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/MurderMystery2",
+      "script": "MurderMystery2",
       "premium": false,
       "status": "online",
       "version": "1.0.0",
@@ -187,7 +187,7 @@
     {
       "name": "BloxStrike",
       "place_id": 114234929420007,
-      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/BloxStrike",
+      "script": "BloxStrike",
       "premium": false,
       "status": "online",
       "version": "1.0.0",
@@ -196,7 +196,7 @@
     {
       "name": "Ragdoll Prison",
       "place_id": 92528719214375,
-      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/RagdollPrison",
+      "script": "RagdollPrison",
       "premium": false,
       "status": "online",
       "version": "1.0.0",
@@ -205,7 +205,7 @@
     {
       "name": "The Strongest Battlegrounds",
       "place_id": 10449761463,
-      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/TheStrongestBattlegrounds",
+      "script": "TheStrongestBattlegrounds",
       "premium": false,
       "status": "online",
       "version": "1.0.0",
@@ -216,7 +216,7 @@
       "name": "Garden Tower Defense",
       "place_id": 108533757090220,
       "place_ids": [108533757090220, 123516946198836],
-      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/GardenTowerDefense",
+      "script": "GardenTowerDefense",
       "premium": false,
       "status": "online",
       "version": "1.0.0",
@@ -226,7 +226,7 @@
     {
       "name": "Steal an Egg",
       "place_id": 107778070777162,
-      "script": "https://raw.githubusercontent.com/zen56399-oss/Beyondnen/main/StealAnEgg",
+      "script": "StealAnEgg",
       "premium": false,
       "status": "online",
       "version": "1.0.0",
@@ -237,7 +237,7 @@
       "name": "Calamity",
       "place_id": 92364864530407,
       "place_ids": [92364864530407, 113191753203169],
-      "script": "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/scripts/calamity_loader.lua",
+      "script": "Calamity",
       "premium": false,
       "status": "online",
       "updated": "2026-12-29",
@@ -246,7 +246,7 @@
     {
       "name": "Stand Out",
       "place_id": 128828638194450,
-      "script": "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/scripts/standout_loader.lua",
+      "script": "StandOut",
       "premium": false,
       "status": "online",
       "version": "1.0.0",
@@ -256,7 +256,7 @@
     {
       "name": "Attack on Titan Revolution",
       "place_id": 14916516914,
-      "script": "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/scripts/aotr_loader.lua",
+      "script": "aotr",
       "premium": false,
       "status": "online",
       "version": "1.0.0",
