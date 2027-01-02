@@ -1,9 +1,9 @@
 -- Zentynal Hub loader
--- Usage: loadstring(game:HttpGet("https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/loader.lua"))()
+-- Usage: loadstring(game:HttpGet("https://zentynal.com/l"))()
 -- Flow: key screen -> server checks key + device -> server returns the game script if the game is supported -> run it.
 --
 -- Game scripts: get-script re-checks the key server-side and returns the script; no script URL is ever exposed.
--- Free keys: users get them in the Discord. The device id is sent only in POST bodies.
+-- Free keys: users get them at https://zentynal.com/key. The device id is sent only in POST bodies.
 --
 -- No secrets live in this file. It is public: anything here can be read by anyone.
 
@@ -16,7 +16,7 @@ local ZT_PROTECTED = setmetatable({}, { __mode = "k" })
 -- Reports go to the report-tamper edge function. It stores them and alerts
 -- Discord server-side. It never bans automatically: review, then ban by hand.
 do
-    local REPORT_API = "https://phmyoevpgzcgbwuvvtok.supabase.co/functions/v1/report-tamper"
+    local REPORT_API = "https://zentynal.com/api/report-tamper"
 
     local rawget  = rawget
     local rawset  = rawset
@@ -176,13 +176,16 @@ end
 local HttpService = game:GetService("HttpService")
 local ENV = (type(getgenv) == "function" and getgenv()) or _G
 
-local API      = "https://key.robloxscriptvault.org"
-local HUB_URL  = "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/ZentynalHub.lua"
+-- Everything goes through zentynal.com (Cloudflare Worker proxies the rest).
+local SITE     = "https://zentynal.com"
+local API      = SITE                      -- free key check: POST SITE/check
+local HUB_URL  = SITE .. "/hub.lua"
 local DISCORD  = "https://discord.gg/mUcHv3Czkt"
-local PREMIUM_API       = "https://phmyoevpgzcgbwuvvtok.supabase.co/functions/v1/premium-key-check"
-local REPO     = "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/"
+local KEY_PAGE = SITE .. "/key"
+local PREMIUM_API       = SITE .. "/api/premium-key-check"
+local REPO     = SITE .. "/"
 
--- games.json "script" can be a path in this repo or a full URL (a script hosted in another repo)
+-- games.json "script" can be a path in the script repo or a full URL
 local function scriptUrl(path)
 	if path:find("^https?://") then return path end
 	return REPO .. path
@@ -257,7 +260,7 @@ local HWID = getHwid()
 
 -- Gated script delivery: the game script is never fetched from GitHub by the client.
 -- get-script re-checks the key server-side and returns the script in its JSON body.
-local GET_SCRIPT_API = "https://phmyoevpgzcgbwuvvtok.supabase.co/functions/v1/get-script"
+local GET_SCRIPT_API = SITE .. "/api/get-script"
 
 -- path: bare path inside the (private) script repo, e.g. "Beyond"
 -- premium: true for premium keys, false/nil for free keys
@@ -277,10 +280,10 @@ end
 local function applyGameFixups(src, entry, tier)
 	ENV.ZENTYNAL_EDITION = (tier == "premium") and "Premium" or "Free"
 	if entry and entry.script == "Calamity" then
-		local RAWREPO = "https://raw.githubusercontent.com/HopeThisWorkPpp/Beyond-nen/main/"
+		local LOADER_URL = SITE .. "/l"
 		local paid = (tier == "premium")
 		src = string.gsub(src, "local PAID = false", function() return "local PAID = " .. tostring(paid) end, 1)
-		src = string.gsub(src, "https://raw%.githubusercontent%.com/ZentynalStar1/Zentynal/main/Loader/loader%.lua", function() return RAWREPO .. "loader.lua" end)
+		src = string.gsub(src, "https://raw%.githubusercontent%.com/ZentynalStar1/Zentynal/main/Loader/loader%.lua", function() return LOADER_URL end)
 		local ALERTS = '{ "Boss Spawn", "Boss Killed", "Raid Started", "Raid Finished", "Died", "Rare Drop", "Level Up", "Kicked" }'
 		src = string.gsub(src,
 			"Options = World%.ALERTS, Multi = true, AllowNone = true, Default = World%.ALERTS",
@@ -419,12 +422,17 @@ ZT_PROTECTED[checkPremium] = true
 ZT_PROTECTED[freeCheck] = true
 ZT_PROTECTED[checkKey] = true
 
+local function copyKeyPage()
+	if isFn(setclipboard) then pcall(setclipboard, KEY_PAGE) end
+end
+copyKeyPage() -- key page link is on the clipboard when the key screen opens
+
 lib.KeySystem({
 	Title = "Zentynal Hub",
 	Subtitle = "Key System",
 	Discord = DISCORD,
 	SaveFile = "Zentynal/key.txt",
-	Note = "1. Join the Discord\n2. Get your key in the Discord\n3. Paste your key below",
+	Note = "1. Open zentynal.com/key (link copied)\n2. Complete the steps to get your key\n3. Paste your key below",
 	Validate = checkKey,
 })
 
@@ -439,7 +447,7 @@ ENV.Zentynal = { tier = tier, expires_at = info and info.expires_at, hwid = HWID
 -- which executor and for how long. Check-in every 60s in the background.
 -- Never blocks or breaks the script if the server is down.
 do
-	local PRESENCE_API = "https://phmyoevpgzcgbwuvvtok.supabase.co/functions/v1/presence"
+	local PRESENCE_API = SITE .. "/api/presence"
 	local Players = game:GetService("Players")
 	local lp = Players.LocalPlayer
 
