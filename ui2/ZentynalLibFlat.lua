@@ -67,4 +67,29 @@ end
 local src = game:HttpGet(BASE .. "?t=" .. tostring(os.time()))
 local fn, err = loadstring(patch(src), "@ZentynalLibFlat")
 if not fn then error("[Zentynal flat] " .. tostring(err)) end
-return fn()
+local lib = fn()
+
+-- Keep the flat palette: the hub calls lib.SetTheme(<pink preset>) after loading, which would undo it.
+-- Full palettes (presets) get the flat surfaces + accent forced; partial tables (user accent picker) pass through.
+local FLAT = {}
+for k, v in pairs(lib.Theme) do FLAT[k] = v end
+local origSetTheme = lib.SetTheme
+if type(origSetTheme) == "function" then
+	lib.SetTheme = function(t)
+		if type(t) == "table" and t.bg ~= nil then
+			local m = {}
+			for k, v in pairs(t) do m[k] = v end
+			for k, v in pairs(FLAT) do m[k] = v end
+			return origSetTheme(m)
+		end
+		return origSetTheme(t)
+	end
+end
+if lib.Presets then
+	for name, p in pairs(lib.Presets) do
+		if type(p) == "table" and p.bg ~= nil then
+			for k, v in pairs(FLAT) do p[k] = v end
+		end
+	end
+end
+return lib
