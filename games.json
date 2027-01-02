@@ -256,6 +256,7 @@
     {
       "name": "Attack on Titan Revolution",
       "place_id": 14916516914,
+      "universe_id": 4658598196,
       "script": "aotr",
       "premium": false,
       "status": "online",

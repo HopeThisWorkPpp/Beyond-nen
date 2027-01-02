@@ -295,14 +295,17 @@ local hubFn, hubErr = loadstring(hubSrc, "@ZentynalHub")
 if not hubFn then error("[Zentynal] Hub failed to compile: " .. tostring(hubErr)) end
 ZT_PROTECTED[hubFn] = true
 local Hub = hubFn()
--- one games.json entry may list several place ids (place_ids); make the hub treat the current one as the entry's place_id
+-- one games.json entry may list several place ids (place_ids) or a universe_id (every place of the experience); make the hub treat the current place as the entry's place_id
 pcall(function()
 	for _, g in ipairs(Hub.LoadGames()) do
+		local hit = false
 		if type(g.place_ids) == "table" then
 			for _, pid in ipairs(g.place_ids) do
-				if tonumber(pid) == game.PlaceId then g.place_id = game.PlaceId break end
+				if tonumber(pid) == game.PlaceId then hit = true break end
 			end
 		end
+		if not hit and g.universe_id and tonumber(g.universe_id) == game.GameId then hit = true end
+		if hit then g.place_id = game.PlaceId end
 	end
 end)
 local lib = Hub.LoadLib()
@@ -320,9 +323,10 @@ do
 	if data and type(data.games) == "table" then
 		for _, g in ipairs(data.games) do
 			local hit = tonumber(g.place_id) == game.PlaceId
+			if not hit and g.universe_id and tonumber(g.universe_id) == game.GameId then hit = true end
 			if not hit and type(g.place_ids) == "table" then
 				for _, pid in ipairs(g.place_ids) do if tonumber(pid) == game.PlaceId then hit = true break end end
-			end
+		end
 			if hit then gameEntry = g break end
 		end
 	end
